@@ -128,3 +128,21 @@ JNI(jint, drumScope)(JNIEnv* env, jobject, jfloatArray out) {
   return k;
 }
 JNI(jfloat, drumPeak)(JNIEnv*, jobject) { return g_audio.engine().drumPeak(); }
+
+// ---- Accompaniment (acomp design 7; Kotlin accomp/AccompOut) ----
+JNI(void, accompCmd)(JNIEnv*, jobject, jint cmd, jint layer, jfloat value) {
+  g_audio.engine().post({Event::AccompCmd, (cmd & 0xff) | ((layer & 0xff) << 8), value});
+}
+JNI(jboolean, layerPatch)(JNIEnv* env, jobject, jint layer, jfloatArray values) {
+  const jsize n = env->GetArrayLength(values);
+  float buf[volt::kNumParams];
+  const jsize count = n < volt::kNumParams ? n : volt::kNumParams;
+  env->GetFloatArrayRegion(values, 0, count, buf);
+  return g_audio.engine().postLayerPatch(layer, buf, count) ? JNI_TRUE : JNI_FALSE;
+}
+JNI(void, accompState)(JNIEnv* env, jobject, jintArray out) {
+  int32_t buf[volt::accomp::kAccStateInts];
+  g_audio.engine().accompState(buf);
+  const jsize n = env->GetArrayLength(out);
+  env->SetIntArrayRegion(out, 0, n < volt::accomp::kAccStateInts ? n : volt::accomp::kAccStateInts, reinterpret_cast<const jint*>(buf));
+}

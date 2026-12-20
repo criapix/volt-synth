@@ -427,4 +427,7 @@ int DrumMachine::scope(float* out, int n) const {
 float DrumMachine::value(int id) const { return impl_->value[id]; }
 Sequencer& DrumMachine::sequencer() { return impl_->seq; }
 
+// Spine stub (front E-STY): the sequencer does not report steps yet.
+int DrumMachine::ticks(StepTick*, int) const { return 0; }
+
 }  // namespace volt::drums

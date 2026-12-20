@@ -39,7 +39,7 @@ As frases entram no mesmo `.txt` do ritmo (`app/src/main/assets/ritmos/<categori
 ```
 [A]
 BUM  X...x...|X...x...
-BAI  1...5.1.|1..b7.5.
+BAI  1...5.1.|1...7.5.
 ACO  ..x...x.|..x...x.
 PAD  w.......|........
 ```
@@ -56,16 +56,18 @@ setima = sim                   # o harmonizador prefere acordes com sétima (pad
 
 ### 3.1 BAI: graus
 
-Cada passo é um token. Os tokens de mais de um caractere ocupam um só passo e se separam por espaço quando estão colados a outro token.
+Cada passo é **um caractere**, como nas linhas de bateria, para que as linhas fiquem alinhadas. (Revisão de 2026-12-20, no plano 9: os tokens de vários caracteres, como `b7`, saíram.)
 
-| Token | Sentido |
+| Símbolo | Sentido |
 |---|---|
 | `.` | pausa |
-| `1` `3` `5` `7` `8` `9` | grau do acorde (seção 4); `8` = oitava acima da raiz |
-| `b3` `b7` `#4` `b6` … | grau cromático fixo, relativo à raiz (nota de passagem; não se adapta ao tipo) |
-| `^` | aproximação cromática: meio tom abaixo do próximo baixo com nota |
+| `1` … `9` | grau do acorde (seção 4.1): 1 raiz, 2 nona ou 2ª maior, 3 terça do tipo, 4 quarta justa, 5 quinta do tipo, 6 sexta maior, 7 sétima do tipo, 8 oitava acima da última raiz, 9 nona acima da última raiz |
+| `^` | aproximação cromática por baixo: meio tom abaixo do próximo baixo com nota |
+| `v` | aproximação cromática por cima: meio tom acima do próximo baixo com nota |
 | `-` | liga: a nota anterior continua |
-| maiúscula ou sufixo `!` (ex.: `5!`) | acento (velocity 124; o padrão é 100) |
+| `g` | nota fantasma na raiz (velocity 45) |
+
+As notas do baixo têm velocity 100.
 
 ### 3.2 ACO e PAD: só ritmo
 
@@ -219,17 +221,16 @@ Ela acontece em cada **ponto de troca** do ritmo (cabeçalho `troca`). A pontua�
 - As viradas, a INTRO e o FINAL seguem a máquina de estados do arranjador sem mudança.
 - No MANUAL as camadas não tocam. Elas continuam processando o release das notas que estavam soando.
 
-### 7.6 `readState`
+### 7.6 `accompState`
 
-Os ints reservados de 58 a 63 passam a guardar:
+(Revisão de 2026-12-20, no plano 9: o `readState` da bateria já usa o int 58 para o serial do estilo, então o acompanhamento tem uma leitura própria, `Engine::accompState`, com 12 ints.)
 
 ```
-[58] raiz do acorde atual (0..11, -1 nenhum)   [59] tipo do acorde
-[60] tom (0..23: 0–11 maior, 12–23 menor; -1 indefinido)   [61] bit 0 tom travado, bit 1 aprendendo split
-[62] modo ACOMP (0 MANUAL, 1 AUTO, 2 SPLIT)    [63] split (nota)
+[0] raiz do acorde atual (0..11, -1 nenhum)   [1] tipo do acorde
+[2] tom (0..23: 0–11 maior, 12–23 menor; -1 indefinido)   [3] bit 0 tom travado, bit 1 aprendendo split, bit 2 memória
+[4] modo ACOMP (0 MANUAL, 1 AUTO, 2 SPLIT)    [5] split (nota)
+[6 .. 8] nível de cada camada × 1000           [9 .. 11] reservado
 ```
-
-Os níveis das 3 camadas (×1000) saem por uma chamada à parte, `accompLevels(int32_t* out3)`.
 
 ### 7.7 CPU
 

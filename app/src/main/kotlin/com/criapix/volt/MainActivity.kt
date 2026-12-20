@@ -21,6 +21,9 @@ import com.criapix.volt.drums.AssetRitmos
 import com.criapix.volt.drums.RitmoLibrary
 import com.criapix.volt.drums.loadPercussion
 import com.criapix.volt.drums.DrumKitLibrary
+import com.criapix.volt.accomp.AccompOut
+import com.criapix.volt.accomp.AccompState
+import com.criapix.volt.accomp.LibraryLayerPresets
 import com.criapix.volt.drums.DrumOut
 import com.criapix.volt.drums.DrumState
 import com.criapix.volt.midi.MidiAction
@@ -56,6 +59,12 @@ private object NativeSynth : Synth {
   override fun loadPatch(values: FloatArray) = Native.loadPatch(values)
 }
 
+private object NativeAccomp : AccompOut {
+  override fun cmd(cmd: Int, layer: Int, value: Float) = Native.accompCmd(cmd, layer, value)
+  override fun layerPatch(layer: Int, values: FloatArray) = Native.layerPatch(layer, values)
+  override fun state(out: IntArray) = Native.accompState(out)
+}
+
 private object NativeDrums : DrumOut {
   override fun setParam(id: Int, normalized: Float) = Native.drumSetParam(id, normalized)
   override fun loadKit(values: FloatArray) = Native.drumLoadKit(values)
@@ -77,6 +86,7 @@ class MainActivity : ComponentActivity() {
   private lateinit var midi: MidiInput
   private lateinit var prefs: Prefs
   private lateinit var drums: DrumState
+  private lateinit var accomp: AccompState
 
   private val logLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
     if (uri == null) return@registerForActivityResult
@@ -150,7 +160,10 @@ class MainActivity : ComponentActivity() {
       drumParams, NativeDrums, drumLibrary, File(filesDir, "drums-session.json"), log = { AppLog.log(it) },
       ritmoLibrary = ritmoLibrary, percussion = loadPercussion(assets) { AppLog.log(it) },
     )
+    accomp = AccompState(NativeAccomp, LibraryLayerPresets(library, params), File(filesDir, "accomp-session.json")) { AppLog.log(it) }
+    drums.onRitmoLoaded = { r, chosen -> accomp.onRitmo(r, chosen) }
     drums.restore()
+    accomp.restore()
 
     val main = Handler(Looper.getMainLooper())
     val learn = MidiLearn(MidiMap.decode(prefs.midiMap)) { prefs.midiMap = it }
@@ -171,6 +184,10 @@ class MainActivity : ComponentActivity() {
             MidiAction.ARR_SYNC -> drums.command(ArrCmd.SYNC)
             MidiAction.DRUM_PLAY -> drums.setPlaying(true)
             MidiAction.DRUM_STOP -> drums.setPlaying(false)
+            MidiAction.ACC_MODE -> accomp.cycleMode()
+            MidiAction.ACC_MEMORY -> accomp.toggleMemory()
+            MidiAction.ACC_KEYLOCK -> accomp.toggleKeyLock()
+            MidiAction.ACC_LEARN_SPLIT -> accomp.learnSplit()
           }
         }
       },
@@ -205,7 +222,7 @@ class MainActivity : ComponentActivity() {
           set(v) { prefs.maxVoices = v; Native.setMaxVoices(v); AppLog.log("polifonia máxima: $v") }
       },
       haptics = Haptics(this, prefs),
-      learn = learn, pickup = dispatch.pickup, midiSettings = midiSettings, drums = drums,
+      learn = learn, pickup = dispatch.pickup, midiSettings = midiSettings, drums = drums, accomp = accomp,
       onExport = { exportLauncher.launch("volt-presets.json") },
       onExportLog = { logLauncher.launch("volt-log.txt") },
       version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?",
@@ -236,6 +253,7 @@ class MainActivity : ComponentActivity() {
     AppLog.log("ciclo de vida: onStop; AUDIO " + Native.audioInfo().trim().replace('\n', ' '))
     model.persist()
     drums.persist()
+    accomp.persist()
     midi.stop()
     Native.allNotesOff()
     Native.stop()

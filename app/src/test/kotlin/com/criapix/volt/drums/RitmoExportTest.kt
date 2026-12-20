@@ -56,7 +56,7 @@ class RitmoExportTest {
     assertEquals(258, TestDrumParams.params.all.size)
     val style = lines[2].split(' ')
     assertEquals("style", style[0])
-    assertEquals(1, style[1].toInt()); assertEquals(8, style[3].toInt()); assertEquals(1, style[4].toInt())  // version, parts, serial (style[2] = barSteps)
+    assertEquals(2, style[1].toInt()); assertEquals(8, style[3].toInt()); assertEquals(1, style[4].toInt())  // version, parts, serial (style[2] = barSteps)
     assertTrue(!f.name.contains('/') && f.name.contains('-'))
   }
 }

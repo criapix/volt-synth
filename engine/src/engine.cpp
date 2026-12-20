@@ -19,6 +19,11 @@ Engine::Engine() {
   fx_ = std::make_unique<FxChain>(48000.0f);
   fm_ = std::make_unique<FmBlock>();
   drums_ = std::make_unique<drums::DrumMachine>();
+  accomp_ = std::make_unique<accomp::Accompaniment>();
+  for (auto& a : accState_) a.store(0, std::memory_order_relaxed);
+  accState_[accomp::kAsRoot].store(-1, std::memory_order_relaxed);
+  accState_[accomp::kAsKey].store(-1, std::memory_order_relaxed);
+  accState_[accomp::kAsSplit].store(accomp::kDefaultSplit, std::memory_order_relaxed);
   setSampleRate(48000.0f);
   fm_->setPatch(value_);
 }
@@ -32,6 +37,7 @@ void Engine::setSampleRate(float sr) {
   arp_.setSampleRate(sr);
   if (fm_) { fm_->setSampleRate(sr); fm_->setPatch(value_); }  // tables first; setPatch reads the rate tables
   if (drums_) drums_->setSampleRate(sr);
+  if (accomp_) accomp_->setSampleRate(sr);
 }
 
 bool Engine::post(const Event& e) {
@@ -46,6 +52,13 @@ bool Engine::postPatch(const float* n, int count) {
   for (int i = 0; i < count; ++i) queue_.push({Event::PatchParam, i, n[i]});
   queue_.push({Event::PatchCommit, 0, 0.0f});
   return true;
+}
+
+// Spine stub (front E-CORE): the layers do not exist yet; the patch is refused.
+bool Engine::postLayerPatch(int, const float*, int) { return false; }
+
+void Engine::accompState(int32_t* out) const {
+  for (int i = 0; i < accomp::kAccStateInts; ++i) out[i] = accState_[i].load(std::memory_order_relaxed);
 }
 
 bool Engine::postKit(const float* n, int count) {
@@ -150,6 +163,8 @@ void Engine::handle(const Event& e) {
     case Event::DrumBpm: drums_->setBpm(e.b); break;
     case Event::DrumScope: drums_->setScopeTrack(e.a); break;
     case Event::DrumArr: drums_->arranger(e.a); break;
+    case Event::AccompCmd: accomp_->command(e.a & 0xff, (e.a >> 8) & 0xff, e.b); break;  // spine: layers ignore level/mute
+    case Event::LayerParam: case Event::LayerCommit: break;  // spine stub (front E-CORE)
     case Event::Sustain:
       sustain_ = e.b > 0.5f;
       if (!sustain_)

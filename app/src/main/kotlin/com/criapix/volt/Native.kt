@@ -56,4 +56,12 @@ object Native {
   /** The last hit of the scope track (up to 512 points); returns how many were written. */
   external fun drumScope(out: FloatArray): Int
   external fun drumPeak(): Float
+
+  // Accompaniment (acomp design 7; accomp/AccompOut).
+  /** An accompaniment command ([com.criapix.volt.accomp.AccCmd]); [layer] only for the layer commands. */
+  external fun accompCmd(cmd: Int, layer: Int, value: Float)
+  /** A whole synth patch (normalized, synth param order) for layer 0 bass, 1 chord, 2 pad. False when the queue is full. */
+  external fun layerPatch(layer: Int, values: FloatArray): Boolean
+  /** Fills 12 ints, layout of engine accomp/accomp.h ([com.criapix.volt.accomp.AccompView]). */
+  external fun accompState(out: IntArray)
 }

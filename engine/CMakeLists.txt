@@ -46,6 +46,7 @@ add_library(volt_engine STATIC
   src/drums/sequencer.cpp
   src/drums/bus.cpp
   src/drums/drum_machine.cpp
+  src/accomp/accomp.cpp
 )
 target_include_directories(volt_engine PUBLIC src)
 target_link_libraries(volt_engine PUBLIC msfa)

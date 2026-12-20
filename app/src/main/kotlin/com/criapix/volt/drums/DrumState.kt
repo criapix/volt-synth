@@ -358,6 +358,13 @@ class DrumState(
     if (kitRef != null) { _kit.value = kitRef; _kitDirty.value = false }
   }
 
+  /**
+   * Called after a rhythm is loaded (acomp design 9): [chosen] is true when the user picked it (or the first start
+   * loaded the default), false when a session restore brought it back. The accompaniment applies the rhythm's
+   * suggested layer presets on a choice unless its timbre lock is closed.
+   */
+  var onRitmoLoaded: ((r: Ritmo, chosen: Boolean) -> Unit)? = null
+
   private fun loadRitmo(r: Ritmo, ref: RitmoRef?, loadKit: Boolean, applyBpm: Boolean) {
     _ritmo.value = r
     _ritmoRef.value = ref
@@ -367,6 +374,7 @@ class DrumState(
     applySound(r, loadKit)
     if (applyBpm) setBpm(r.bpm)
     sendStyle(atBarEnd = _playing.value)
+    onRitmoLoaded?.invoke(r, applyBpm)
   }
 
   // ---- patterns: the grid edits the edit part of the loaded rhythm ----

@@ -48,6 +48,10 @@ class DrumMachine {
   void setBpm(float bpm);
   void setScopeTrack(int track);
   void render(float* l, float* r, int n);   // writes (not adds) n <= 64 samples of the drum bus output
+  // Audio thread, after render(): the steps that started inside that render() span, in time order (acomp design 7.5).
+  // Copies at most `max` and returns the count. Each tick's `tonal` stays valid until the next render().
+  static constexpr int kMaxTicks = 8;
+  int ticks(StepTick* out, int max) const;
 
   bool playing() const;  // audio thread: for the arpeggiator's tempo
   float bpm() const;     // audio thread

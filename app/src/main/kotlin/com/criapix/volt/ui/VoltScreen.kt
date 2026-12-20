@@ -69,6 +69,8 @@ class ScreenIo(
   val pickup: StateFlow<MidiDispatch.Pickup?>,
   val midiSettings: MidiSettings,
   val drums: DrumState,
+  /** The harmonic accompaniment (acomp design 8); null in previews and tests that do not need it. */
+  val accomp: com.criapix.volt.accomp.AccompState? = null,
   val onExport: () -> kotlin.Unit,
   val onImport: () -> kotlin.Unit,
   /** Saves a .syx: suggested file name (without extension), the bytes, and the message shown when it worked. */
@@ -119,7 +121,7 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
     onDispose { if (state.observer === live) state.observer = null }
   }
   LaunchedEffect(live) {
-    while (true) { withFrameNanos { live.update(); io.drums.poll(); frame.longValue++ } }
+    while (true) { withFrameNanos { live.update(); io.drums.poll(); io.accomp?.poll(); frame.longValue++ } }
   }
   LaunchedEffect(current.id, fm) { macros.reset() }
 

@@ -2,6 +2,7 @@
 #include <atomic>
 #include <mutex>
 #include <memory>
+#include "accomp/accomp.h"
 #include "arp.h"
 #include "drums/drum_machine.h"
 #include "event_queue.h"
@@ -51,9 +52,17 @@ class Engine {
   float drumPeak() const { return drums_->peak(); }
   int drumScope(float* out, int n) const { return drums_->scope(out, n); }
 
+  // ---- accompaniment (acomp design 7) ----
+  // Any non-audio thread. Loads a whole patch (normalized values for synth ids 0..count-1) into layer
+  // `layer` (drums::Layer), like postPatch: all queued or none (false). The layer's sounding voices fade.
+  bool postLayerPatch(int layer, const float* normalized, int count);
+  // Any thread: accomp::kAccStateInts values, layout in accomp/accomp.h.
+  void accompState(int32_t* out) const;
+
   // Tests only, not thread-safe: the smoothed real value the voices read.
   float value(int id) const { return value_[id]; }
   drums::DrumMachine& drums() { return *drums_; }
+  accomp::Accompaniment& accomp() { return *accomp_; }
 
  private:
   void renderBlock();
@@ -92,6 +101,9 @@ class Engine {
   std::unique_ptr<FxChain> fx_;  // allocated in the constructor (~17 MB), off the audio thread
   std::unique_ptr<FmBlock> fm_;  // allocated in the constructor, off the audio thread
   std::unique_ptr<drums::DrumMachine> drums_;  // allocated in the constructor, off the audio thread
+  // Front E-CORE owns the layers (three more synths) and the wiring below.
+  std::unique_ptr<accomp::Accompaniment> accomp_;
+  std::atomic<int32_t> accState_[accomp::kAccStateInts];  // published once per block for accompState()
   float drumL_[kBlock], drumR_[kBlock];
   bool fmMode_ = false;
   bool fmDirty_ = false;  // fm.* or engine.type changed: setPatch once after the event drain

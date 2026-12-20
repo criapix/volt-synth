@@ -21,6 +21,11 @@ enum class MidiAction(val key: String, val label: String) {
   ARR_SYNC("arr.sync", "Ritmo: sync"),
   DRUM_PLAY("drum.play", "Bateria: tocar"),
   DRUM_STOP("drum.stop", "Bateria: parar"),
+  // Accompaniment (acomp design 8).
+  ACC_MODE("acc.mode", "Acomp: modo"),
+  ACC_MEMORY("acc.memory", "Acomp: memória"),
+  ACC_KEYLOCK("acc.keylock", "Acomp: travar tom"),
+  ACC_LEARN_SPLIT("acc.split", "Acomp: aprender split"),
 }
 
 /** What a binding drives. Parameters are stored by their permanent name. */

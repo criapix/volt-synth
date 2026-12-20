@@ -3,6 +3,8 @@ package com.criapix.volt.midi
 import com.criapix.volt.Curve
 import com.criapix.volt.Param
 import com.criapix.volt.Params
+import com.criapix.volt.drums.DrumSink
+import com.criapix.volt.drums.DrumTracks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -43,6 +45,7 @@ class MidiDispatch(
   private val onAction: (MidiAction) -> kotlin.Unit = {},
   private val onProgram: (Int) -> kotlin.Unit = {},
   private val clock: () -> Long = System::nanoTime,
+  private val drums: DrumSink? = null,
 ) {
   /** A controller is detached from [param] and must be brought to [value] (normalized) to take over. */
   data class Pickup(val param: Int, val value: Float)
@@ -72,6 +75,9 @@ class MidiDispatch(
   /** -1 = omni, else 0..15. */
   @Volatile var channel = -1
 
+  /** The drum channel, 0..15 (default 9, MIDI channel 10); -1 turns drum routing off. Note messages on it play the drums, never the synth. */
+  @Volatile var drumChannel = 9
+
   private val _activity = MutableStateFlow(0L)
   /** Grows on every channel message that passes the channel filter (the MIDI light). */
   val activity: StateFlow<Long> = _activity
@@ -93,6 +99,13 @@ class MidiDispatch(
       return
     }
     val ch = status and 0x0F
+    // The drum channel comes first: its notes play the drums and never reach the synth (or the learn map);
+    // its other messages (CC, bend...) follow the normal path below.
+    val kind = status and 0xF0
+    if (drums != null && drumChannel >= 0 && ch == drumChannel && (kind == 0x90 || kind == 0x80)) {
+      if (len >= 3) drumNote(kind == 0x90, m[1].toInt() and 0x7F, m[2].toInt() and 0x7F, ch)
+      return
+    }
     if (channel >= 0 && ch != channel) return
     _activity.value = _activity.value + 1
     val d1 = if (len > 1) m[1].toInt() and 0x7F else 0
@@ -140,6 +153,15 @@ class MidiDispatch(
       }
       else -> if (dense()) log("MIDI status 0x${status.toString(16)} dados $d1 $d2 (ignorado)")
     }
+  }
+
+  private fun drumNote(on: Boolean, note: Int, velocity: Int, ch: Int) {
+    if (!on || velocity == 0) return  // note off: drum voices ring out on their own
+    _activity.value = _activity.value + 1
+    val track = DrumTracks.trackForNote(note)
+    _last.value = "Bateria $note · canal ${ch + 1} = $velocity"
+    log("MIDI bateria nota $note vel $velocity canal ${ch + 1}" + if (track == null) " (sem trilha)" else " -> trilha ${track + 1}")
+    if (track != null) drums?.drumHit(track, velocity / 127f)
   }
 
   private fun dense(): Boolean {
@@ -211,4 +233,5 @@ class MidiDispatch(
 interface MidiSettings {
   var channel: Int          // -1 = Omni
   var softTakeover: Boolean
+  var drumChannel: Int      // -1 = off, else 0..15 (default 9 = channel 10)
 }

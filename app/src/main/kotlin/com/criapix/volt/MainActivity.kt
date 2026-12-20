@@ -15,6 +15,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.criapix.volt.drums.AssetDrumKits
+import com.criapix.volt.drums.DrumKitLibrary
+import com.criapix.volt.drums.DrumOut
+import com.criapix.volt.drums.DrumState
 import com.criapix.volt.midi.MidiAction
 import com.criapix.volt.midi.MidiDispatch
 import com.criapix.volt.midi.MidiInput
@@ -48,11 +52,25 @@ private object NativeSynth : Synth {
   override fun loadPatch(values: FloatArray) = Native.loadPatch(values)
 }
 
+private object NativeDrums : DrumOut {
+  override fun setParam(id: Int, normalized: Float) = Native.drumSetParam(id, normalized)
+  override fun loadKit(values: FloatArray) = Native.drumLoadKit(values)
+  override fun trigger(track: Int, velocity: Float) = Native.drumTrigger(track, velocity)
+  override fun play(on: Boolean) = Native.drumPlay(on)
+  override fun bpm(v: Float) = Native.drumBpm(v)
+  override fun pattern(data: IntArray, atBarEnd: Boolean) = Native.drumPattern(data, atBarEnd)
+  override fun state(out: IntArray) = Native.drumState(out)
+  override fun scopeTrack(track: Int) = Native.drumScopeTrack(track)
+  override fun scope(out: FloatArray) = Native.drumScope(out)
+  override fun peak() = Native.drumPeak()
+}
+
 class MainActivity : ComponentActivity() {
   private lateinit var model: AppModel
   private lateinit var dispatch: MidiDispatch
   private lateinit var midi: MidiInput
   private lateinit var prefs: Prefs
+  private lateinit var drums: DrumState
 
   private val logLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
     if (uri == null) return@registerForActivityResult
@@ -119,6 +137,11 @@ class MainActivity : ComponentActivity() {
     model = AppModel(state, library, File(filesDir, "session.json")) { AppLog.log(it) }
     model.restore()
 
+    val drumParams = Params.parse(Native.drumParamTable())
+    val drumLibrary = DrumKitLibrary(AssetDrumKits(assets), File(filesDir, "drumkits/user"))
+    drums = DrumState(drumParams, NativeDrums, drumLibrary, File(filesDir, "drums-session.json")) { AppLog.log(it) }
+    drums.restore()
+
     val main = Handler(Looper.getMainLooper())
     val learn = MidiLearn(MidiMap.decode(prefs.midiMap)) { prefs.midiMap = it }
     // MIDI changes go through SynthState, so the screen follows them.
@@ -134,8 +157,10 @@ class MainActivity : ComponentActivity() {
         }
       },
       onProgram = { n -> main.post { model.programChange(n) } },
+      drums = drums,
     ).apply {
       channel = prefs.midiChannel
+      drumChannel = prefs.drumChannel
       softTakeover = prefs.softTakeover
     }
     val midiSettings = object : MidiSettings {
@@ -145,6 +170,9 @@ class MainActivity : ComponentActivity() {
       override var softTakeover: Boolean
         get() = prefs.softTakeover
         set(v) { prefs.softTakeover = v; dispatch.softTakeover = v }
+      override var drumChannel: Int
+        get() = prefs.drumChannel
+        set(v) { prefs.drumChannel = v; dispatch.drumChannel = v }
     }
     val parser = MidiParser { bytes, len -> dispatch.message(bytes, len) }
     midi = MidiInput(this, onDisconnect = { Native.allNotesOff() }) { bytes, offset, count -> parser.feed(bytes, offset, count) }
@@ -189,6 +217,7 @@ class MainActivity : ComponentActivity() {
   override fun onStop() {
     AppLog.log("ciclo de vida: onStop; AUDIO " + Native.audioInfo().trim().replace('\n', ' '))
     model.persist()
+    drums.persist()
     midi.stop()
     Native.allNotesOff()
     Native.stop()

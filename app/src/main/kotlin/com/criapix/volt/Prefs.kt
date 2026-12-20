@@ -25,6 +25,11 @@ class Prefs(context: Context) : FavoriteStore {
     get() = p.getInt("midiChannel", -1)
     set(v) = p.edit().putInt("midiChannel", v).apply()
 
+  /** The drum machine's MIDI channel: -1 = off, else 0..15 (default 9 = channel 10). */
+  var drumChannel: Int
+    get() = p.getInt("drumChannel", 9)
+    set(v) = p.edit().putInt("drumChannel", v).apply()
+
   var softTakeover: Boolean
     get() = p.getBoolean("softTakeover", true)
     set(v) = p.edit().putBoolean("softTakeover", v).apply()

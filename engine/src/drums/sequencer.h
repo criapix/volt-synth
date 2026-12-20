@@ -47,12 +47,44 @@ class Sequencer {
 
  private:
   // The front owns everything below this line; it may add, rename or remove private members.
+  // Timeline: `pos_` counts the samples advanced since start(). The nominal start of step index i
+  // (a monotonic counter) is base_ + (i - baseIdx_) * samplesPerStep (double; hit = round(time)).
+  // A tempo change rescales the whole timeline around "now" (retime), so the current step stretches.
+  // Steps are scheduled into a sorted look-ahead queue before they start (so negative micro-timing
+  // and flams can land earlier than the step's nominal start).
+  struct Queued {
+    double t;  // absolute time in samples since start()
+    SeqHit h;
+  };
+  struct StepRec {
+    double start;
+    int gs;
+  };
+  static constexpr int kQueue = 128;
+  static constexpr int kRecs = 16;
+
+  void retime(double ratio);  // scale future (and current-step) times around now by `ratio`
+  void scheduleStep(double nominalStart);
+  void push(double t, int track, int voice, float velocity, bool accent);
+
   float sr_ = 48000.0f;
   float bpm_ = 120.0f;
   bool playing_ = false;
   Pattern cur_, next_;
   bool hasNext_ = false;
   Rng rng_;
+
+  int64_t pos_ = 0;
+  double base_ = 0.0;
+  int64_t baseIdx_ = 0;
+  int64_t idx_ = 0;  // next step to schedule (monotonic)
+  int gs_ = 0;       // its step number inside the current run of patterns (reset on a pattern switch)
+  double dispStart_ = 0.0;  // the step playing now
+  int dispGs_ = 0;
+  Queued q_[kQueue];  // sorted by time, descending: the earliest is at the back
+  int qn_ = 0;
+  StepRec recs_[kRecs];  // scheduled steps not yet reached by the clock (a FIFO ring)
+  int recHead_ = 0, recCount_ = 0;
 };
 
 }  // namespace volt::drums

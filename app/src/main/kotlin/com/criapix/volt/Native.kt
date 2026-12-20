@@ -32,4 +32,24 @@ object Native {
   external fun activeVoices(): Int
   /** msfa's algorithm table: 32 algorithms x 6 operator flag values (index 0 of each = OP6). */
   external fun fmAlgorithms(): IntArray
+
+  // ---- Drum machine (engine/src/drums) ----
+  /** The drum machine's own parameter table, same line format as [paramTable] (parse it with Params.parse). */
+  external fun drumParamTable(): String
+  external fun drumSetParam(id: Int, normalized: Float)
+  /** A whole kit, normalized, indexed by drum param id. All or nothing; false when the queue is full. */
+  external fun drumLoadKit(values: FloatArray): Boolean
+  /** Plays a drum track now (pads, MIDI). velocity 0..1. */
+  external fun drumTrigger(track: Int, velocity: Float)
+  external fun drumPlay(on: Boolean)
+  external fun drumBpm(bpm: Float)
+  /** Which track's last hit [drumScope] returns. */
+  external fun drumScopeTrack(track: Int)
+  /** A pattern in the flat encoding of drums/pattern.h (DrumPattern.toInts()). atBarEnd: switch at the bar line, else now. */
+  external fun drumPattern(data: IntArray, atBarEnd: Boolean): Boolean
+  /** Fills 40 ints: playing, globalStep, stepPhase*1000, bpm*10, 12 track steps, 12 hit counters, 12 levels*1000. */
+  external fun drumState(out: IntArray)
+  /** The last hit of the scope track (up to 512 points); returns how many were written. */
+  external fun drumScope(out: FloatArray): Int
+  external fun drumPeak(): Float
 }

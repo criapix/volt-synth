@@ -5,5 +5,7 @@ $vc = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxilia
 cmd /c "`"$vc`" >nul 2>&1 && set" | ForEach-Object {
     if ($_ -match '^([^=]+)=(.*)$') { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] }
 }
-$env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-17.0.21.21-hotspot"
+# The newest Microsoft JDK 17 (Windows Update bumps the folder name).
+$jdk = Get-ChildItem "C:\Program Files\Microsoft" -Directory -Filter "jdk-17*" | Sort-Object Name -Descending | Select-Object -First 1
+$env:JAVA_HOME = $jdk.FullName
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"

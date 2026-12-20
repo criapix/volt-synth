@@ -3,6 +3,7 @@
 #include <mutex>
 #include <memory>
 #include "arp.h"
+#include "drums/drum_machine.h"
 #include "event_queue.h"
 #include "filter.h"
 #include "fm/fm_block.h"
@@ -37,8 +38,20 @@ class Engine {
   // snaps into place, and they fade back in. A later post() of the same parameter wins.
   bool postPatch(const float* normalized, int count);
 
+  // Any non-audio thread. Loads a whole drum kit (normalized values for drum ids 0..count-1) as one
+  // unit, like postPatch: all queued or none (false). Sounding drum voices fade in about 5 ms; the
+  // sequencer keeps playing. Never touches the synth.
+  bool postKit(const float* normalized, int count);
+  // Any non-audio thread: a pattern in the flat encoding of drums/pattern.h (see DrumMachine::postPattern).
+  bool postPattern(const int32_t* data, int n, bool atBarEnd) { return drums_->postPattern(data, n, atBarEnd); }
+  // Any thread.
+  void drumState(int32_t* out) const { drums_->readState(out); }
+  float drumPeak() const { return drums_->peak(); }
+  int drumScope(float* out, int n) const { return drums_->scope(out, n); }
+
   // Tests only, not thread-safe: the smoothed real value the voices read.
   float value(int id) const { return value_[id]; }
+  drums::DrumMachine& drums() { return *drums_; }
 
  private:
   void renderBlock();
@@ -50,6 +63,7 @@ class Engine {
   void keyUp(int note);
   void noteOffNow(int note);  // release ignoring the sustain pedal (arpeggio steps)
   void runArp();
+  float arpBpm() const;
   void releaseOrSustain(Voice& v);
   // Every voice state change goes through these so FM mode mirrors it to fm_ (Voice keeps the bookkeeping).
   void releaseVoice(Voice& v);
@@ -75,6 +89,8 @@ class Engine {
 
   std::unique_ptr<FxChain> fx_;  // allocated in the constructor (~17 MB), off the audio thread
   std::unique_ptr<FmBlock> fm_;  // allocated in the constructor, off the audio thread
+  std::unique_ptr<drums::DrumMachine> drums_;  // allocated in the constructor, off the audio thread
+  float drumL_[kBlock], drumR_[kBlock];
   bool fmMode_ = false;
   bool fmDirty_ = false;  // fm.* or engine.type changed: setPatch once after the event drain
   void flushFm() { if (fmDirty_) { fm_->setPatch(value_); fmDirty_ = false; } }

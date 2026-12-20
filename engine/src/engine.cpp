@@ -18,6 +18,7 @@ Engine::Engine() {
   std::memset(mono_, 0, sizeof(mono_));
   fx_ = std::make_unique<FxChain>(48000.0f);
   fm_ = std::make_unique<FmBlock>();
+  drums_ = std::make_unique<drums::DrumMachine>();
   setSampleRate(48000.0f);
   fm_->setPatch(value_);
 }
@@ -30,6 +31,7 @@ void Engine::setSampleRate(float sr) {
   if (fx_) fx_->setSampleRate(sr);
   arp_.setSampleRate(sr);
   if (fm_) { fm_->setSampleRate(sr); fm_->setPatch(value_); }  // tables first; setPatch reads the rate tables
+  if (drums_) drums_->setSampleRate(sr);
 }
 
 bool Engine::post(const Event& e) {
@@ -43,6 +45,15 @@ bool Engine::postPatch(const float* n, int count) {
   if (queue_.freeSpace() < count + 1) return false;
   for (int i = 0; i < count; ++i) queue_.push({Event::PatchParam, i, n[i]});
   queue_.push({Event::PatchCommit, 0, 0.0f});
+  return true;
+}
+
+bool Engine::postKit(const float* n, int count) {
+  if (count > drums::kNumDrumParams) count = drums::kNumDrumParams;
+  std::lock_guard<std::mutex> lock(postMutex_);
+  if (queue_.freeSpace() < count + 1) return false;
+  for (int i = 0; i < count; ++i) queue_.push({Event::DrumKitParam, i, n[i]});
+  queue_.push({Event::DrumKitCommit, 0, 0.0f});
   return true;
 }
 
@@ -131,6 +142,13 @@ void Engine::handle(const Event& e) {
     case Event::ModWheel: modWheel_ = clampf(e.b, 0.0f, 1.0f); fm_->setModWheel(modWheel_); break;
     case Event::Aftertouch: fm_->setAftertouch(clampf(e.b, 0.0f, 1.0f)); break;  // analog ignores it
     case Event::Breath: fm_->setBreath(clampf(e.b, 0.0f, 1.0f)); break;
+    case Event::DrumParam: drums_->setParam(e.a, e.b); break;
+    case Event::DrumKitParam: drums_->kitParam(e.a, e.b); break;
+    case Event::DrumKitCommit: drums_->kitCommit(); break;
+    case Event::DrumTrigger: drums_->trigger(e.a, clampf(e.b, 0.0f, 1.0f)); break;
+    case Event::DrumPlay: drums_->setPlaying(e.a != 0); break;
+    case Event::DrumBpm: drums_->setBpm(e.b); break;
+    case Event::DrumScope: drums_->setScopeTrack(e.a); break;
     case Event::Sustain:
       sustain_ = e.b > 0.5f;
       if (!sustain_)
@@ -243,6 +261,10 @@ void Engine::noteOffNow(int note) {
   sustain_ = pedal;
 }
 
+// While the drum sequencer plays, it is the master clock: the arpeggiator follows its tempo.
+// Stopped, the arpeggiator keeps the preset's own arp.bpm (old presets play as before).
+float Engine::arpBpm() const { return drums_->playing() ? drums_->bpm() : value_[kArpBpm]; }
+
 void Engine::runArp() {
   const bool on = value_[kArpOn] > 0.5f;
   if (on != arpOn_) {
@@ -257,7 +279,7 @@ void Engine::runArp() {
   }
   if (!arpOn_) return;
   arp_.setHold(value_[kArpHold] > 0.5f);
-  const ArpSettings s{(int)value_[kArpMode], (int)value_[kArpOctaves], (int)value_[kArpDivision], value_[kArpBpm], value_[kArpGate]};
+  const ArpSettings s{(int)value_[kArpMode], (int)value_[kArpOctaves], (int)value_[kArpDivision], arpBpm(), value_[kArpGate]};
   ArpEvent ev[8];
   const int n = arp_.advance(kBlock, s, ev, 8);
   for (int i = 0; i < n; ++i) {
@@ -326,6 +348,7 @@ void Engine::renderBlock() {
   }
 
   fx_->process(value_, blockL_, blockR_);
+  drums_->render(drumL_, drumR_, kBlock);
 
   // Master volume, then a soft limiter so no preset can clip the output.
   const float vol = value_[kMasterVolume] * value_[kMasterVolume] * 2.0f;
@@ -334,7 +357,8 @@ void Engine::renderBlock() {
   for (int s = 0; s < kBlock; ++s) {
     if (fade_ == Fade::Out) { fadeGain_ -= fadeStep; if (fadeGain_ < 0.0f) fadeGain_ = 0.0f; }
     else if (fade_ == Fade::In) { fadeGain_ += fadeStep; if (fadeGain_ >= 1.0f) { fadeGain_ = 1.0f; fade_ = Fade::None; } }
-    float l = std::tanh(blockL_[s] * vol) * fadeGain_, r = std::tanh(blockR_[s] * vol) * fadeGain_;
+    // The synth's patch fade must not touch the drums: they join after it, before the limiter.
+    float l = std::tanh(blockL_[s] * vol * fadeGain_ + drumL_[s]), r = std::tanh(blockR_[s] * vol * fadeGain_ + drumR_[s]);
     blockL_[s] = l; blockR_[s] = r;
     const float a = std::fabs(l) > std::fabs(r) ? std::fabs(l) : std::fabs(r);
     if (a > pk) pk = a;

@@ -39,6 +39,11 @@ add_library(volt_engine STATIC
   src/fm/dx7_codec.cpp
   src/fm/fm_params.cpp
   src/fm/fm_block.cpp
+  src/drums/drum_params.cpp
+  src/drums/pattern.cpp
+  src/drums/sequencer.cpp
+  src/drums/bus.cpp
+  src/drums/drum_machine.cpp
 )
 target_include_directories(volt_engine PUBLIC src)
 target_link_libraries(volt_engine PUBLIC msfa)
@@ -80,10 +85,19 @@ if (VOLT_TESTS)
     tests/test_fm_params.cpp
     tests/test_fm_block.cpp
     tests/test_engine_fm.cpp
+    tests/test_drum_spine.cpp
+    tests/test_drum_seq.cpp
+    tests/test_drum_analog.cpp
+    tests/test_drum_fm_modal.cpp
+    tests/test_drum_bus.cpp
+    tests/test_drum_machine.cpp
+    tests/test_drum_kits.cpp
   )
   target_link_libraries(volt_tests PRIVATE volt_engine)
   set(VOLT_PRESETS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/presets/factory)
   target_compile_definitions(volt_tests PRIVATE VOLT_PRESETS_DIR="${VOLT_PRESETS_DIR}")
+  target_compile_definitions(volt_tests PRIVATE VOLT_DRUM_GOLDEN="${CMAKE_CURRENT_SOURCE_DIR}/../app/src/test/resources/drum_params.txt"
+    VOLT_DRUMKITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/drumkits")
   target_compile_definitions(volt_tests PRIVATE VOLT_DX7_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/dx7")
   add_executable(volt_render tests/render.cpp)
   target_link_libraries(volt_render PRIVATE volt_engine)

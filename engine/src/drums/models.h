@@ -1,0 +1,61 @@
+#pragma once
+#include <cstdint>
+
+// The contract every drum model follows. A model is a small struct with exactly:
+//
+//   void start(const HitParams& h);  // a new hit; may be called while still sounding (retrigger, no click: ramp from the current output)
+//   float tick();                    // next mono sample, roughly -1..1 (peak about 0.5..0.9 at velocity 1, decay 1 s)
+//   bool done() const;               // true once silent (below about -80 dBFS) and nothing pending
+//
+// Rules: no allocation, no locks, no I/O, no std::function; all state lives in the struct.
+// Deterministic: noise comes from a member volt::Rng seeded in start() from HitParams::seed.
+// HitParams::decay is the main amplitude decay, in seconds to about -60 dB: honour it so kits can
+// set a closed hat (0.05 s) and a crash (2 s) with the same model.
+namespace volt::drums {
+
+enum Model : int {
+  kKick808,     // analog: bridged-T style damped sine with a small pitch drop
+  kKick909,     // analog: oscillator with a fast pitch envelope plus a filtered noise click
+  kSnareAnalog, // analog: two damped oscillators (about 180 and 330 Hz) plus high-passed noise
+  kTomAnalog,   // analog: sine with a pitch drop and a little noise
+  kClap,        // analog: band-passed noise in 2..5 quick bursts and a tail
+  kMetal,       // analog: six detuned square oscillators through two band-passes (808 hats, cymbals)
+  kCowbell,     // analog: two square oscillators (about 540 and 800 Hz) through a band-pass
+  kRim,         // analog: short high-Q resonators (rimshot to claves)
+  kFm,          // FM: two operator pairs with exponential envelopes (bells, metallic toms, cymbals)
+  kModalDrum,   // modal: membrane modes plus shell, excited by stick, mallet or brush (acoustic kick and toms)
+  kModalSnare,  // modal: membrane plus snare wires (acoustic snare, brushes)
+  kCymbal,      // modal/noise: dense inharmonic modes (acoustic hats, crash, ride with bell)
+  kModelCount
+};
+
+// What the model reads at the start of a hit. p[0..7] are p1..p8 of the track (0..1).
+//
+// Base pitch (tune = 0) and the meaning of p1..p8 per model (the UI labels come from this table):
+//   kKick808     55 Hz   p1 tom (brilho)        p2 queda de pitch   p3 clique         p4 drive
+//   kKick909     50 Hz   p1 ataque (clique)     p2 queda de pitch   p3 tempo da queda p4 tom do ruído  p5 drive
+//   kSnareAnalog 180 Hz  p1 tom (osc 1 vs 2)    p2 esteira (ruído)  p3 decay do ruído p4 cor do ruído  p5 queda de pitch
+//   kTomAnalog   100 Hz  p1 queda de pitch      p2 ruído            p3 tom
+//   kClap        1 kHz   p1 espaçamento         p2 rajadas (2..5)   p3 cauda          p4 cor           p5 ressonância
+//   kMetal       ~400 Hz p1 tom (filtro)        p2 ressonância      p3 osc/ruído      p4 passa-altas   p5 ataque
+//   kCowbell     540 Hz  p1 tom (filtro)        p2 ataque           p3 corpo
+//   kRim         1.7 kHz p1 tom                 p2 clique           p3 aro<->clave
+//   kFm          200 Hz  p1 razão A             p2 índice A         p3 decay do índice p4 feedback      p5 ruído
+//                        p6 queda de pitch      p7 razão B (inarmônica) p8 mistura do par B
+//   kModalDrum   60 Hz   p1 material            p2 dureza da baqueta p3 posição       p4 casco         p5 queda de pitch
+//                        p6 escovinha           p7 abafamento       p8 clique do batedor
+//   kModalSnare  190 Hz  p1 tensão              p2 esteira          p3 decay da esteira p4 dureza       p5 escovinha
+//                        p6 aro                 p7 abafamento
+//   kCymbal      ~3 kHz  p1 brilho              p2 densidade        p3 cúpula         p4 ataque        p5 escovinha
+//                        p6 chimbal<->prato
+struct HitParams {
+  float sr = 48000.0f;
+  float tune = 0.0f;      // semitones from the model's base pitch, -24..24
+  float decay = 0.5f;     // seconds, 0.01..8
+  float p[8] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
+  float velocity = 1.0f;  // 0..1: level and, where it makes sense, brightness
+  bool accent = false;    // a little louder and brighter
+  uint32_t seed = 1;      // for the model's noise
+};
+
+}  // namespace volt::drums

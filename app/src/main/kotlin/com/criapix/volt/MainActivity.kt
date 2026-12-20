@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
 
     val drumParams = Params.parse(Native.drumParamTable())
     val drumLibrary = DrumKitLibrary(AssetDrumKits(assets), File(filesDir, "drumkits/user"))
-    drums = DrumState(drumParams, NativeDrums, drumLibrary, File(filesDir, "drums-session.json")) { AppLog.log(it) }
+    drums = DrumState(drumParams, NativeDrums, drumLibrary, File(filesDir, "drums-session.json"), log = { AppLog.log(it) })
     drums.restore()
 
     val main = Handler(Looper.getMainLooper())
@@ -187,7 +187,7 @@ class MainActivity : ComponentActivity() {
           set(v) { prefs.maxVoices = v; Native.setMaxVoices(v); AppLog.log("polifonia máxima: $v") }
       },
       haptics = Haptics(this, prefs),
-      learn = learn, pickup = dispatch.pickup, midiSettings = midiSettings,
+      learn = learn, pickup = dispatch.pickup, midiSettings = midiSettings, drums = drums,
       onExport = { exportLauncher.launch("volt-presets.json") },
       onExportLog = { logLauncher.launch("volt-log.txt") },
       version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?",

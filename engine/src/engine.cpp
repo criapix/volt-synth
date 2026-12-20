@@ -358,9 +358,13 @@ void Engine::renderBlock() {
     if (fade_ == Fade::Out) { fadeGain_ -= fadeStep; if (fadeGain_ < 0.0f) fadeGain_ = 0.0f; }
     else if (fade_ == Fade::In) { fadeGain_ += fadeStep; if (fadeGain_ >= 1.0f) { fadeGain_ = 1.0f; fade_ = Fade::None; } }
     // The synth's patch fade must not touch the drums: they join after it, before the limiter.
-    float l = std::tanh(blockL_[s] * vol * fadeGain_ + drumL_[s]), r = std::tanh(blockR_[s] * vol * fadeGain_ + drumR_[s]);
+    const float synthL = blockL_[s] * vol * fadeGain_, synthR = blockR_[s] * vol * fadeGain_;
+    const float l = std::tanh(synthL + drumL_[s]), r = std::tanh(synthR + drumR_[s]);
     blockL_[s] = l; blockR_[s] = r;
-    const float a = std::fabs(l) > std::fabs(r) ? std::fabs(l) : std::fabs(r);
+    // The peak (it feeds the synth's live portrait) measures the synth alone, before the drums join.
+    float pl = l, pr = r;
+    if (drumL_[s] != 0.0f || drumR_[s] != 0.0f) { pl = std::tanh(synthL); pr = std::tanh(synthR); }
+    const float a = std::fabs(pl) > std::fabs(pr) ? std::fabs(pl) : std::fabs(pr);
     if (a > pk) pk = a;
   }
   peak_.store(pk, std::memory_order_relaxed);

@@ -1,6 +1,9 @@
 // Renders 16 held voices for 10 seconds of audio and prints how much faster than real time it ran.
 #include <chrono>
 #include <cstdio>
+#include <vector>
+#include "drums/drum_params.h"
+#include "drums/pattern.h"
 #include "engine.h"
 
 using namespace volt;
@@ -57,6 +60,32 @@ int main() {
     for (int i = 0; i < 5000; ++i) e.render(buf, 96);  // 10 s
     double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("fm: %d voices, algorithm 32, feedback 7, %.1fx real time, %.1f %% of one core\n", e.activeVoices(), 10.0 / sec, 100.0 * sec / 10.0);
+  }
+  {
+    // Drums: all 12 voices fire on every 16th at 120 BPM, room (gated off) and compressor on.
+    Engine e;
+    e.setSampleRate(48000.0f);
+    drums::Pattern p;
+    p.length = 16; p.stepsPerBeat = 4; p.swing = 50; p.trackCount = 12;
+    for (int t = 0; t < 12; ++t) {
+      p.tracks[t].voice = (uint8_t)t;
+      p.tracks[t].length = 16;
+      for (int s = 0; s < 16; ++s) { p.tracks[t].steps[s].on = 1; p.tracks[t].steps[s].velocity = 110; }
+    }
+    std::vector<int32_t> pat(drums::patternInts(12));
+    drums::encodePattern(p, pat.data());
+    e.postPattern(pat.data(), (int)pat.size(), false);
+    e.post({Event::DrumParam, drums::kCompOn, 1.0f});
+    e.post({Event::DrumParam, drums::kRoomLevel, 0.6f});
+    for (int t = 0; t < 12; ++t) e.post({Event::DrumParam, drums::trackParam(t, drums::kTpSend), 0.5f});
+    e.post({Event::DrumBpm, 0, 120.0f});
+    e.post({Event::DrumPlay, 1, 0.0f});
+    static float buf[2 * 96];
+    for (int i = 0; i < 500; ++i) e.render(buf, 96);
+    auto t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < 5000; ++i) e.render(buf, 96);  // 10 s
+    double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("drums: 12 voices every 16th at 120 BPM, room + compressor, %.1fx real time, %.1f %% of one core\n", 10.0 / sec, 100.0 * sec / 10.0);
   }
   return 0;
 }

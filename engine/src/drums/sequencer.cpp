@@ -14,6 +14,7 @@ inline int64_t roundSample(double t) { return (int64_t)std::floor(t + 0.5); }
 void Sequencer::setSampleRate(float sr) { sr_ = sr > 1000.0f ? sr : 1000.0f; }
 
 void Sequencer::setBpm(float bpm) {
+  if (!std::isfinite(bpm)) return;  // NaN/inf would stall advance(): ignore
   const double before = samplesPerStep();
   bpm_ = clampf(bpm, 40.0f, 240.0f);
   if (playing_) retime(samplesPerStep() / before);
@@ -51,6 +52,7 @@ void Sequencer::start() {
 }
 
 void Sequencer::stop() {
+  if (hasNext_) { cur_ = next_; hasNext_ = false; }  // a pending switch applies now, so the next start plays it
   playing_ = false;
   qn_ = 0;
   recHead_ = recCount_ = 0;
@@ -75,7 +77,7 @@ void Sequencer::retime(double ratio) {
 }
 
 void Sequencer::push(double t, int track, int voice, float velocity, bool accent) {
-  if (qn_ >= kQueue) return;  // cannot happen with 16-sample blocks; never allocate
+  if (qn_ >= kQueue) return;  // kQueue covers the worst pattern; never allocate
   // Descending order: the new entry goes before every entry that is not later than it, so entries
   // with equal times keep their insertion order when popped from the back.
   int i = 0;

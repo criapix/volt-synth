@@ -59,6 +59,7 @@ class DrumBus {
 
   // Compressor envelope.
   float env_ = 0.0f;
+  bool roomOff_ = false;  // the room was skipped (level 0): its lines hold a stale tail
 };
 
 }  // namespace volt::drums

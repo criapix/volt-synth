@@ -5,7 +5,6 @@
 
 // The step sequencer and master clock (design 3.6). Counted in samples, sample-accurate: every hit
 // carries its offset inside the advance() span. Allocation-free; audio thread only.
-// STUB from the spine commit: the sequencer front implements it (sequencer.cpp).
 namespace volt::drums {
 
 struct SeqHit {
@@ -28,6 +27,7 @@ class Sequencer {
   void setPattern(const Pattern& p);    // now, keeping the position (an edit)
   void queuePattern(const Pattern& p);  // at the end of the current bar; when stopped, now
   const Pattern& pattern() const { return cur_; }
+  bool hasQueued() const { return hasNext_; }  // a queuePattern() switch is waiting for the end of the bar
 
   void start();  // from step 0 of the bar; the first step's hits land at offset 0 of the next advance()
   void stop();
@@ -60,7 +60,7 @@ class Sequencer {
     double start;
     int gs;
   };
-  static constexpr int kQueue = 128;
+  static constexpr int kQueue = 512;  // worst case: 12 tracks x (4 ratchets + flam) = 60 hits a step, a few steps of look-ahead
   static constexpr int kRecs = 16;
 
   void retime(double ratio);  // scale future (and current-step) times around now by `ratio`

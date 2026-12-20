@@ -56,6 +56,7 @@ class DrumState(
   private val library: DrumKitLibrary,
   private val sessionFile: File,
   private val log: (String) -> Unit = {},
+  private val clock: () -> Long = System::nanoTime,
 ) : DrumSink {
   companion object {
     const val DEFAULT_BPM = 100f
@@ -86,6 +87,11 @@ class DrumState(
   private var lastView = EngineView.STOPPED
   private var kitPending = false
   private var patternPending: Boolean? = null  // atBarEnd of the pattern send that must be retried
+  // A pattern was selected while playing and the engine has not switched to it yet (it switches at the bar
+  // line). Until it does, edits of the selected pattern go as bar-end sends too, so they update the queued
+  // pattern instead of replacing the one still playing (and a later bar-end message cannot undo them).
+  private var switchQueued = false
+  private var lastPollNanos = 0L
 
   // ---- kit parameters ----
 
@@ -168,6 +174,7 @@ class DrumState(
     val idx = i.coerceIn(0, BANK_SIZE - 1)
     _patternIndex.value = idx
     _pattern.value = _bank.value[idx]
+    if (_playing.value) switchQueued = true
     sendPattern(atBarEnd = true)
   }
 
@@ -215,7 +222,7 @@ class DrumState(
     if (next == cur) return
     _pattern.value = next
     _bank.value = _bank.value.toMutableList().also { it[_patternIndex.value] = next }
-    sendPattern(atBarEnd = false)
+    sendPattern(atBarEnd = switchQueued)
   }
 
   private fun sendPattern(atBarEnd: Boolean) {
@@ -237,6 +244,7 @@ class DrumState(
   val playing: StateFlow<Boolean> = _playing
   fun setPlaying(on: Boolean) {
     _playing.value = on
+    if (!on) switchQueued = false  // the engine applies a queued switch when it stops
     out.play(on)
   }
 
@@ -265,11 +273,15 @@ class DrumState(
     if (track !in 0 until DrumTracks.COUNT) return
     val v = velocity.coerceIn(0f, 1f)
     out.trigger(track, v)
-    if (!_rec.value || !_playing.value) return
+    if (!_rec.value || !_playing.value || switchQueued) return  // a queued switch: the position belongs to the old pattern
     val view = lastView
     if (!view.playing || view.globalStep < 0) return
     val t = _pattern.value.tracks.firstOrNull { it.voice == track } ?: return
-    val step = quantize(view.globalStep, view.phase, t.length)
+    // The view is up to a frame old: move it forward by the time since the poll, in steps.
+    val stepNanos = 60e9 / _bpm.value / _pattern.value.stepsPerBeat
+    val ahead = ((clock() - lastPollNanos) / stepNanos).coerceIn(0.0, 1.0)
+    val pos = view.phase + ahead
+    val step = quantize(view.globalStep + pos.toInt(), (pos - pos.toInt()).toFloat(), t.length)
     val vel = (v * 127f).roundToInt().coerceIn(1, 127)
     editStep(track, step) { it.copy(on = true, velocity = vel) }
   }
@@ -294,7 +306,10 @@ class DrumState(
       hits = IntArray(DrumTracks.COUNT) { s[16 + it] },
       levels = FloatArray(DrumTracks.COUNT) { s[28 + it] / 1000f },
     )
+    // The engine restarts its step count when it switches pattern (or stops): the queued switch happened.
+    if (switchQueued && (!v.playing || v.globalStep < lastView.globalStep)) switchQueued = false
     lastView = v
+    lastPollNanos = clock()
     _view.value = v
     return v
   }

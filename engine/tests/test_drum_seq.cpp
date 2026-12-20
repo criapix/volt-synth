@@ -399,3 +399,56 @@ TEST(seq_stop_silences_and_reports_minus_one) {
   r.step();
   CHECK(r.got.size() == n + 1 && r.got.back().at == at);
 }
+
+TEST(seq_stop_applies_a_pending_queued_switch) {
+  Run r;
+  Pattern a = makePattern(1), b = makePattern(1);
+  a.tracks[0].voice = 1; b.tracks[0].voice = 2;
+  allOn(a, 0); allOn(b, 0);
+  r.seq.setPattern(a);
+  r.seq.start();
+  r.until(10000);
+  r.seq.queuePattern(b);
+  CHECK(r.seq.hasQueued());
+  r.seq.stop();
+  CHECK(!r.seq.hasQueued());
+  r.seq.start();
+  const size_t n = r.got.size();
+  r.step();
+  CHECK(r.got.size() == n + 1 && r.got.back().voice == 2);
+}
+
+TEST(seq_worst_case_pattern_loses_no_hit) {
+  // 12 tracks, ratchet 4 + flam + micro +50 % at 240 BPM (3000 samples a step): 60 hits per step.
+  Run r(240.0f);
+  Pattern p = makePattern(12);
+  for (int t = 0; t < 12; ++t) {
+    allOn(p, t);
+    for (int i = 0; i < kMaxSteps; ++i) { p.tracks[t].steps[i].ratchet = 4; p.tracks[t].steps[i].flam = 1; p.tracks[t].steps[i].micro = 50; }
+  }
+  r.seq.setPattern(p);
+  r.seq.start();
+  const int64_t T = 3000 * 400 + 1600;
+  r.until(T);
+  int64_t expect = 0;
+  for (int i = 0; i < 1000; ++i) {
+    const int64_t base = 3000LL * i + 1500;
+    if (base - 960 < r.pos) ++expect;
+    for (int k = 0; k < 4; ++k) if (base + 750LL * k < r.pos) ++expect;
+  }
+  CHECK((int64_t)r.got.size() == expect * 12);
+  CHECK(r.orderOk && r.rangeOk);
+}
+
+TEST(seq_non_finite_bpm_is_ignored) {
+  Run r;
+  Pattern p = makePattern(1);
+  allOn(p, 0);
+  r.seq.setPattern(p);
+  r.seq.setBpm(NAN);
+  r.seq.setBpm(INFINITY);
+  CHECK_NEAR(r.seq.bpm(), 120.0, 1e-6);
+  r.seq.start();
+  r.until(12000);  // must return
+  CHECK(r.got.size() >= 2);
+}

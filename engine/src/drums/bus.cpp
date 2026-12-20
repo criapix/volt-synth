@@ -33,6 +33,7 @@ void DrumBus::reset() {
   gateHold_ = 0;
   gateGain_ = 0.0f;
   env_ = 0.0f;
+  roomOff_ = false;
 }
 
 void DrumBus::hit(int sampleOffset) {
@@ -54,6 +55,13 @@ void DrumBus::process(const BusSettings& s, float* l, float* r, const float* sen
   if (n <= 0) { nHits_ = 0; return; }
 
   const bool room = s.roomLevel > 0.0f;
+  if (room && roomOff_) {
+    // Coming back from level 0: the lines froze mid-tail, so start from silence instead of replaying it.
+    std::fill(lines_.begin(), lines_.end(), 0.0f);
+    std::fill(pre_.begin(), pre_.end(), 0.0f);
+    for (float& d : damp_) d = 0.0f;
+  }
+  roomOff_ = !room;
   if (room) {
     if (s.roomSize != lastSize_ || sr_ != lastSr_) updateLines(s.roomSize);
     const float decay = clampf(s.roomDecay, 0.05f, 30.0f);

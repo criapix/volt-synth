@@ -199,3 +199,27 @@ TEST(drum_bus_size_changes_early_reflections) {
   const int a = firstEcho(0.0f), b = firstEcho(1.0f);
   CHECK(a > 0 && b > a);
 }
+
+TEST(drum_bus_room_back_from_level_zero_does_not_replay_a_stale_tail) {
+  static volt::drums::DrumBus bus;
+  bus.setSampleRate(48000.0f);
+  volt::drums::BusSettings s;
+  s.roomLevel = 0.8f; s.roomDecay = 3.0f;
+  float l[16], r[16], send[16] = {};
+  send[0] = 1.0f;
+  for (int i = 0; i < 16; ++i) l[i] = r[i] = 0.0f;
+  bus.process(s, l, r, send, 16);
+  send[0] = 0.0f;
+  for (int b = 0; b < 100; ++b) { for (int i = 0; i < 16; ++i) l[i] = r[i] = 0.0f; bus.process(s, l, r, send, 16); }
+  s.roomLevel = 0.0f;
+  for (int i = 0; i < 16; ++i) l[i] = r[i] = 0.0f;
+  bus.process(s, l, r, send, 16);
+  s.roomLevel = 0.8f;
+  float peak = 0.0f;
+  for (int b = 0; b < 300; ++b) {
+    for (int i = 0; i < 16; ++i) l[i] = r[i] = 0.0f;
+    bus.process(s, l, r, send, 16);
+    for (int i = 0; i < 16; ++i) peak = std::fmax(peak, std::fabs(l[i]));
+  }
+  CHECK(peak == 0.0f);
+}

@@ -301,4 +301,43 @@ class DrumStateTest {
     assertEquals("A", s.kit.value!!.name)
     assertEquals(DefaultBank.patterns(), s.bank.value)
   }
+
+  @Test fun editsAfterSelectingWhilePlayingUpdateTheQueuedSwitchUntilTheEngineSwitches() {
+    val s = state()
+    s.setPlaying(true)
+    out.engine[0] = 1; out.engine[1] = 5; s.poll()
+    s.selectPattern(3)
+    assertTrue(lastPattern().second)
+    s.toggleStep(0, 1)
+    assertTrue("an edit of the queued pattern must stay a bar-end send", lastPattern().second)
+    out.engine[1] = 9; s.poll()  // still the old pattern's bar
+    s.toggleStep(0, 2)
+    assertTrue(lastPattern().second)
+    out.engine[1] = 0; s.poll()  // the engine restarted its count: it switched
+    s.toggleStep(0, 3)
+    assertFalse(lastPattern().second)
+  }
+
+  @Test fun stoppingClearsAQueuedSwitch() {
+    val s = state()
+    s.setPlaying(true)
+    out.engine[0] = 1; out.engine[1] = 5; s.poll()
+    s.selectPattern(2)
+    s.setPlaying(false)
+    s.toggleStep(0, 1)
+    assertFalse(lastPattern().second)
+  }
+
+  @Test fun recMovesTheViewForwardByTheTimeSinceThePoll() {
+    var now = 0L
+    val s = DrumState(p, out, library(), session(), clock = { now })
+    s.setBpm(120f)  // 16th = 125 ms
+    s.setPlaying(true); s.setRec(true)
+    out.engine[0] = 1; out.engine[1] = 4; out.engine[2] = 300  // step 4, 30 % in
+    s.poll()
+    now += 40_000_000L  // 40 ms later: 0.3 + 0.32 = 0.62 of the step -> nearest is step 5
+    s.pad(2, 0.5f)
+    assertTrue(stepOn(lastPattern().first, 2, 5))
+    assertFalse(stepOn(lastPattern().first, 2, 4))
+  }
 }

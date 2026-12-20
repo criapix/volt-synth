@@ -50,6 +50,7 @@ import com.criapix.volt.midi.MidiDispatch
 import com.criapix.volt.midi.MidiLearn
 import com.criapix.volt.midi.MidiSettings
 import com.criapix.volt.midi.describe
+import com.criapix.volt.drums.DrumState
 import com.criapix.volt.preset.AppModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +68,7 @@ class ScreenIo(
   val learn: MidiLearn,
   val pickup: StateFlow<MidiDispatch.Pickup?>,
   val midiSettings: MidiSettings,
+  val drums: DrumState,
   val onExport: () -> kotlin.Unit,
   val onImport: () -> kotlin.Unit,
   /** Saves a .syx: suggested file name (without extension), the bytes, and the message shown when it worked. */
@@ -117,11 +119,11 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
     onDispose { if (state.observer === live) state.observer = null }
   }
   LaunchedEffect(live) {
-    while (true) { withFrameNanos { live.update(); frame.longValue++ } }
+    while (true) { withFrameNanos { live.update(); io.drums.poll(); frame.longValue++ } }
   }
   LaunchedEffect(current.id, fm) { macros.reset() }
 
-  var view by rememberSaveable { mutableIntStateOf(0) }  // 0 PALCO, 1 PAINEL
+  var view by rememberSaveable { mutableIntStateOf(0) }  // 0 PALCO, 1 PAINEL, 2 BATERIA
   var family by rememberSaveable { mutableStateOf("fonte") }
   var operator by rememberSaveable { mutableIntStateOf(1) }
   var base by rememberSaveable { mutableIntStateOf(48) }
@@ -187,16 +189,20 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
             }
           },
           viewSwitch = {
-            SegmentSwitch(listOf("PALCO", "PAINEL"), view, listOf(VoltColors.text, VoltColors.text)) { view = it; io.haptics.tick() }
+            SegmentSwitch(listOf("PALCO", "PAINEL", "BATERIA"), view, listOf(VoltColors.text, VoltColors.text, VoltColors.text)) { view = it; io.haptics.tick() }
           },
           showKeys = view == 1, keyboardOpen = keyboard, onKeyboard = { keyboard = !keyboard },
+          transport = { DrumTransport(io.drums, io.haptics::tick) },
+          showSynthControls = view != 2,
         )
         if (learnActive) LearnBanner(
           armed = armed, armedHasBindings = armed != null && bindings.any { it.second.target == armed }, confirmation = confirmation,
           onForget = { armed?.let { io.learn.clear(it) } }, onMap = { midiMap = true }, onDone = { io.learn.setActive(false) },
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
-          if (view == 0) {
+          if (view == 2) {
+            BateriaScreen(io.drums, io.haptics::tick)
+          } else if (view == 0) {
             PalcoScreen(
               state, macros, fm, base, { base = it }, sustain, { sustain = it; state.sustain(it) }, io.haptics::tick,
             )

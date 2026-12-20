@@ -41,6 +41,7 @@ private fun BarButton(text: String, modifier: Modifier = Modifier, fill: Color =
 /**
  * The bar across the top: preset, the voice-type and screen switches ([engineSwitch], [viewSwitch]), and the small
  * controls (save, panic, MIDI, voices and level, menu). [showKeys] adds the keyboard drawer's button (PAINEL only).
+ * [transport] is the drum transport, shown on every screen; [showSynthControls] false (BATERIA) hides the voice-type switch and the preset save button.
  */
 @Composable
 fun TopBar(
@@ -51,6 +52,7 @@ fun TopBar(
   learnActive: Boolean, onMidi: () -> kotlin.Unit,
   engineSwitch: @Composable () -> kotlin.Unit, viewSwitch: @Composable () -> kotlin.Unit,
   showKeys: Boolean = false, keyboardOpen: Boolean = false, onKeyboard: () -> kotlin.Unit = {},
+  transport: @Composable () -> kotlin.Unit = {}, showSynthControls: Boolean = true,
 ) {
   Row(
     Modifier.fillMaxWidth().height(48.dp).background(VoltColors.panel).padding(horizontal = 8.dp),
@@ -70,10 +72,11 @@ fun TopBar(
       Text(categoryLabel(category), fontSize = 9.sp, lineHeight = 11.sp, color = VoltColors.dim, maxLines = 1)
     }
     LearnTarget(Target.Action(MidiAction.NEXT)) { BarButton("▶", onClick = onNext, width = 34.dp) }
-    engineSwitch()
+    if (showSynthControls) engineSwitch()
     viewSwitch()
+    transport()
     if (showKeys) BarButton("TECLAS", fill = if (keyboardOpen) VoltColors.text else VoltColors.raised, color = if (keyboardOpen) Color.Black else VoltColors.text, onClick = onKeyboard)
-    BarButton("SALVAR", fill = VoltColors.accent, color = Color.Black, onClick = onSave)
+    if (showSynthControls) BarButton("SALVAR", fill = VoltColors.accent, color = Color.Black, onClick = onSave)
     LearnTarget(Target.Action(MidiAction.PANIC)) { BarButton("PÂNICO", color = VoltColors.danger, onClick = onPanic) }
     Row(
       Modifier.height(34.dp)

@@ -246,3 +246,21 @@ Ressalva: presets mono (baixos, leads, percussão) tocam 1 voz só e custam ~1 %
   - digitar na busca de presets no emulador dispara a sobreposição do tutorial da caneta e perde o texto;
   - a mensagem de importar/exportar precisa aparecer **dentro** do navegador, porque ele é uma `Dialog` (janela própria) que cobre a tela;
   - `tools\pull-log.ps1` usa `adb` sem `-s`.
+
+## Bateria eletrônica e sequenciador — 2026-12-20
+Design em `docs/plans/2026-12-20-volt-drums-design.md`, plano em `docs/plans/2026-12-20-volt-plan-7-drums.md`.
+
+- **Só síntese.** Nenhuma amostra nem ROM: 12 modelos (analógicos 808/909, metal de seis quadradas, FM com dois pares, modais de membrana, caixa e prato), uma etapa de era (taxa, bits, µ-law; o aliasing é proposital) e um bus próprio (saturação, compressor, sala FDN de 8 linhas com gate).
+- **Tabela de parâmetros separada.** A bateria tem 198 parâmetros (12 trilhas × 15 + 18 globais) fora de `params.def`. Assim o MIDI Learn, os presets do synth e o `postPatch` não tocam na bateria, e os ids do synth não mudaram. O golden dela está em `app/src/test/resources/drum_params.txt`; se a tabela mudar, o teste grava `drum_params.txt.new`.
+- **Mistura.** `tanh(synth × volume × fade + bateria)`: a bateria não passa pelo volume nem pelo fade do synth. `Engine::peak()` continua só do synth (o medidor da barra); a bateria tem `drumPeak()`.
+- **BPM.** Enquanto o sequenciador toca, o arpejador segue o BPM da bateria; parado, volta ao `arp.bpm` do preset.
+- **Padrões.** Passam do Kotlin ao motor como inteiros planos por um buffer triplo (sem alocação nem trava no áudio). Uma troca de padrão com o sequenciador tocando espera o fim do compasso; editar enquanto há troca pendente também espera (senão a edição apagaria a troca). Parar aplica a troca pendente. Uma troca reinicia o passo global em 0. Uma trilha mutada ainda sorteia a probabilidade, para a sequência aleatória não mudar ao desmutar.
+- **Choke e troca de kit.** O chimbal fechado abafa o aberto em 3 ms; trocar de kit faz as vozes tocando sumirem em 5 ms.
+- **REC.** Sem troca de padrão pendente, a batida cai no passo mais próximo, extrapolando a fase pelo tempo desde a última leitura do estado (o estado chega a cada quadro, não a cada amostra).
+- **Desvios do design.** Editar um passo reenvia o padrão inteiro, não só a trilha (é pequeno e mantém um caminho só). A mudança de tamanho da sala não tem crossfade (pode haver um leve zíper ao girar o knob com cauda soando). Um flam no passo 0 logo ao dar play começa no offset 0.
+- **Kits de fábrica** (`app/src/main/assets/drumkits/`, todos os 198 valores explícitos): os níveis foram calibrados por medição (pico e RMS por papel), não de ouvido. Groove de teste: pico do bus antes do `tanh` entre 0,42 (Jazz escovinha) e 0,79 (Rock). Fundamental do bumbo: 55 / 50 / 45 / 47 / 51 Hz (808 / 909 / Linn / DMX / 707); tons em ordem grave → agudo em todos os kits. Nos kits de jazz o slot da palma é um aro (side stick). **Ninguém julgou o timbre ainda.**
+- **Achados para depois.** Os modelos Prato e Membrana modal são bem mais altos que o Metal, então nos kits acústicos e Linn/DMX os pratos ficam com nível 0,3–0,5 e o knob trabalha numa faixa estreita; o Metal do 808/707 é a trilha mais fraca da mistura. Corrigir pede ganhos por modelo. No Jazz escovinha, escovinha acima de ~0,5 corta o chimbal em ~20 dB.
+- **Armadilha de medição.** Nível, pan, envio e volume suavizam em ~10 ms depois de um `postKit`: medir uma batida logo após carregar o kit dá o nível errado (as ferramentas esperam 0,1–0,3 s).
+- **CPU no PC** (`volt_bench`): 12 vozes a cada semicolcheia a 120 BPM, sala e compressor ligados: 28,7× o tempo real, **3,5 % de um núcleo**. O pior caso de custo é o Prato modal (12 vozes × 1 s em 46 ms). No celular não foi medido.
+- **Ouvir no PC.** `.\tools\render-presets.ps1 -Drums` gera `build\render-drums\*.wav` (8 s de groove, a cauda e as 12 peças sozinhas) e um índice com players.
+- **Tela.** BATERIA é a terceira vista da barra; nas outras vistas a barra mostra só ▶/■ da bateria (com BPM e padrão ali o nome do preset não cabia). Segurar o nome de uma trilha abre o editor da peça; segurar um passo abre o detalhe do passo. O canal MIDI da bateria (padrão 10, ou desligado) fica em ⋮ → Configurações.

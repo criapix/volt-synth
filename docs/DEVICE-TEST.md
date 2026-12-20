@@ -159,3 +159,20 @@ As telas novas foram vistas no emulador (landscape 2400 x 1080). No aparelho ain
 | 34 | PAINEL › Algoritmo: tocar num operador | Abre PAINEL › Operadores já nesse operador | |
 | 35 | Fazer o CK61 mandar um CC que mexe em parâmetro de outra família (por exemplo CC 74 estando em Efeitos) | O bloco da família na faixa pisca; o knob gira ao voltar para ela | |
 | 36 | Tocar com 8 a 16 notas, ver "Carga do motor" (⋮) | Anotar se os desenhos pesam: o pico de CPU e se há estouros comparados com a versão anterior | |
+
+## Bateria eletrônica (tela BATERIA, sequenciador e kits)
+A bateria foi vista no emulador e medida no PC; no aparelho nada foi testado. **Ninguém ouviu os kits com atenção ainda**: o timbre de cada peça é a parte que mais precisa do seu ouvido.
+
+| # | Passo | Esperado | Resultado |
+|---|---|---|---|
+| 37 | BATERIA: tocar nos 12 pads, um por vez | Cada peça soa na hora, sem atraso perceptível; o pad acende | |
+| 38 | Escolher cada um dos 8 kits (botão KIT) com o padrão tocando | A troca não estala; anotar para cada kit se lembra o original: 808, 909, LinnDrum, DMX, 707, Rock, Jazz baqueta, Jazz escovinha | |
+| 39 | Segurar um pad (editor da peça): mexer em afinação, decay e nos parâmetros do modelo, TOCAR | O som muda como o nome diz; a forma de onda aparece em ÚLTIMA BATIDA | |
+| 40 | ▶ com o padrão Rock; mudar o BPM (arrastar e tocar no número) | Tempo firme; mudar o BPM não atrasa nem pula passos | |
+| 41 | Detalhe do passo (segurar um passo): acento, flam, ratchet 2x–4x, probabilidade 50 %, microtiming ±50 % | Cada um se ouve; probabilidade falha mais ou menos metade das vezes | |
+| 42 | Trocar de padrão tocando | A troca espera o fim do compasso | |
+| 43 | REC ligado, tocar os pads no tempo | As batidas caem no passo mais próximo, sem atraso sistemático | |
+| 44 | CK61 no canal 10 (ou o canal escolhido em ⋮ → Configurações): notas 36, 38, 42, 46, 49, 51 | Bumbo, caixa, chimbal fechado, aberto, prato, condução | |
+| 45 | Synth e bateria juntos: o arpejador ligado com a bateria tocando | O arpejo segue o BPM da bateria; nada satura de forma estranha | |
+| 46 | ⋮ → Carga do motor com o kit Rock (sala ligada) e o padrão tocando, mais um acorde de 8 notas | Anotar a carga; no PC a bateria sozinha usa 3,7 % de um núcleo | |
+| 47 | Fechar o app e abrir de novo | O kit, os padrões e o BPM voltam como estavam | |

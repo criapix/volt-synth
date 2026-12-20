@@ -102,6 +102,7 @@ if (VOLT_TESTS)
   add_executable(volt_render tests/render.cpp)
   target_link_libraries(volt_render PRIVATE volt_engine)
   target_compile_definitions(volt_render PRIVATE VOLT_PRESETS_DIR="${VOLT_PRESETS_DIR}"
+    VOLT_DRUMKITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/drumkits"
     VOLT_DX7_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/dx7")
   add_executable(volt_bench tests/bench.cpp)
   target_link_libraries(volt_bench PRIVATE volt_engine)

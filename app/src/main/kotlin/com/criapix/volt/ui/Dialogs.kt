@@ -121,7 +121,11 @@ fun SettingsDialog(state: SynthState, io: ScreenIo, onClose: () -> kotlin.Unit, 
         }
         Text("Canal MIDI da bateria", color = VoltColors.dim, fontSize = 12.sp)
         var drumChannel by remember { mutableStateOf(io.midiSettings.drumChannel) }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Wrapping, not scrolling: the default (10) must be visible without hunting for it.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+          Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
           (listOf(-1) + (0..15)).forEach { c ->
             val on = c == drumChannel
             Text(

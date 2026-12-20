@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -287,6 +288,8 @@ fun StepDetailDialog(drums: DrumState, track: Int, step: Int, onClose: () -> Uni
   fun put(n: Step) = drums.setStep(track, step, n)
   AlertDialog(
     onDismissRequest = onClose,
+    modifier = Modifier.widthIn(max = 620.dp),
+    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     title = { Text("${DrumTracks.LABELS[track]} · passo ${step + 1}", color = hue) },
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -294,7 +297,9 @@ fun StepDetailDialog(drums: DrumState, track: Int, step: Int, onClose: () -> Uni
           Chip(if (s.on) "ATIVO" else "VAZIO", s.on, hue) { put(s.copy(on = !s.on)) }
           Chip("ACENTO", s.accent, hue) { put(s.copy(accent = !s.accent)) }
           Chip("FLAM", s.flam, hue) { put(s.copy(flam = !s.flam)) }
-          Text("ratchet", fontSize = 12.sp, color = VoltColors.dim, modifier = Modifier.padding(start = 8.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text("Ratchet", fontSize = 13.sp, modifier = Modifier.width(110.dp))
           for (r in 1..4) Chip("${r}x", s.ratchet == r, hue) { put(s.copy(ratchet = r)) }
         }
         DetailSlider("Velocity", "${s.velocity}", s.velocity.toFloat(), 1f, 127f, hue) { put(s.copy(velocity = it.roundToInt())) }
@@ -311,8 +316,11 @@ fun StepDetailDialog(drums: DrumState, track: Int, step: Int, onClose: () -> Uni
 private fun DetailSlider(label: String, text: String, value: Float, min: Float, max: Float, hue: Color, onValue: (Float) -> Unit) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     Text(label, fontSize = 13.sp, modifier = Modifier.width(110.dp))
-    Slider(value = value.coerceIn(min, max), onValueChange = onValue, valueRange = min..max, modifier = Modifier.weight(1f))
-    Text(text, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(58.dp), color = hue)
+    Slider(
+      value = value.coerceIn(min, max), onValueChange = onValue, valueRange = min..max, modifier = Modifier.weight(1f),
+      colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = hue, activeTrackColor = hue, inactiveTrackColor = VoltColors.raised),
+    )
+    Text(text, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(start = 10.dp).width(72.dp), color = hue)
   }
 }
 

@@ -1,7 +1,8 @@
 // Renders every factory preset to build/render/<file>.wav with the phrase its category is auditioned
 // with, writes index.html (one player per preset) and loudness.csv, and prints a table.
 // With --stress it instead holds 16 notes on every preset and prints the CPU cost, heaviest first.
-// Usage: volt_render <outDir> [--stress]
+// With --drums <outDir> it renders the factory drum kits instead (see renderDrums).
+// Usage: volt_render <outDir> [--stress]   |   volt_render --drums <outDir>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -11,6 +12,7 @@
 #include <iterator>
 #include <string>
 #include <vector>
+#include "drumkit_file.h"
 #include "dx7_fixtures.h"
 #include "preset_file.h"
 
@@ -106,8 +108,66 @@ static void renderDx7(const std::string& out, std::ofstream& page, std::ofstream
   }
 }
 
+// Every factory drum kit playing the reference groove at 100 BPM (8 s, then a short tail), followed by each
+// track alone in order (pad hit at full velocity), into <out>/<kit>.wav. Writes index.html (one player per
+// kit) and prints peak/RMS per kit and per track alone.
+static int renderDrums(const std::string& out) {
+  namespace fs = std::filesystem;
+  const auto files = drumKitFiles(VOLT_DRUMKITS_DIR);
+  if (files.empty()) { std::printf("no kits in %s\n", VOLT_DRUMKITS_DIR); return 1; }
+  fs::create_directories(out);
+  std::ofstream page(out + "/index.html", std::ios::binary);
+  page << "<!doctype html><meta charset=utf-8><title>Volt - kits de bateria</title>"
+          "<style>body{font:15px sans-serif;background:#121417;color:#e8e8e8;margin:16px}"
+          "td{padding:4px 10px;border-bottom:1px solid #262a31}audio{height:32px;width:420px}.d{color:#8a9099}</style>"
+          "<h1>Volt - kits de bateria</h1><p class=d>O mesmo groove a 100 BPM em cada kit (8 s), depois cada pe&ccedil;a "
+          "sozinha na ordem: bumbo, caixa, palmas, tom grave, tom m&eacute;dio, tom agudo, chimbal fechado, chimbal aberto, "
+          "prato de ataque, prato de condu&ccedil;&atilde;o, percuss&atilde;o 1 e 2. Para jazz o groove &eacute; em tercinas.</p><table>"
+          "<tr><th>#<th>Kit<th>Categoria<th>Pico<th>RMS (dB)<th>Ouvir</tr>\n";
+  std::printf("kit                 groove peak  groove rms dB\n");
+  int pos = 0;
+  for (const auto& path : files) {
+    DrumKitFile k;
+    ++pos;
+    if (!readDrumKit(path, k)) { std::printf("cannot read %s\n", path.c_str()); continue; }
+    Engine e;
+    e.setSampleRate(48000.0f);
+    float dpk = 0.0f;
+    Rendered r = renderGroove(e, k, 100.0, 8.0, 1.5, &dpk);
+    const double gPeak = peakOf(r), gRms = rmsOf(r, 0, 8 * 48000);
+    for (int t = 0; t < drums::kTracks; ++t) {  // each track alone, in order
+      auto one = renderTrack(e, t, (t >= drums::kTrHatOpen && t <= drums::kTrRide) ? 3.0 : 1.6);
+      r.left.insert(r.left.end(), one.left.begin(), one.left.end());
+      r.right.insert(r.right.end(), one.right.begin(), one.right.end());
+    }
+    writeWav(out + "/" + k.file + ".wav", r);
+    std::printf("%-18s  %10.3f  %13.1f\n", k.file.c_str(), gPeak, 20.0 * std::log10(gRms + 1e-12));
+    std::printf("   alone:");
+    for (int t = 0; t < drums::kTracks; ++t) {
+      Engine e2;
+      e2.setSampleRate(48000.0f);
+      applyKit(e2, k);
+      auto one = renderTrack(e2, t, 1.0);
+      std::printf(" %s %.2f/%.1f", drums::kTrackKeys[t], peakOf(one), 20.0 * std::log10(rmsOf(one, 0, 14400) + 1e-12));
+    }
+    std::printf("\n");
+    char pk[16], db[16];
+    std::snprintf(pk, sizeof pk, "%.2f", gPeak);
+    std::snprintf(db, sizeof db, "%.1f", 20.0 * std::log10(gRms + 1e-12));
+    page << "<tr><td>" << pos << "<td>" << html(k.name) << "<td class=d>" << html(k.category) << "<td>" << pk << "<td>" << db
+         << "<td><audio controls preload=none src=\"" << k.file << ".wav\"></audio></tr>\n";
+  }
+  page << "</table>\n";
+  std::printf("wrote %s/index.html\n", out.c_str());
+  return 0;
+}
+
 int main(int argc, char** argv) {
-  if (argc < 2) { std::printf("usage: volt_render <outDir> [--stress]\n"); return 2; }
+  if (argc < 2) { std::printf("usage: volt_render <outDir> [--stress]  |  volt_render --drums <outDir>\n"); return 2; }
+  if (std::strcmp(argv[1], "--drums") == 0) {
+    if (argc < 3) { std::printf("usage: volt_render --drums <outDir>\n"); return 2; }
+    return renderDrums(argv[2]);
+  }
   if (argc > 2 && std::strcmp(argv[2], "--stress") == 0) return stress();
   const std::string out = argv[1];
   std::filesystem::create_directories(out);

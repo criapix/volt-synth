@@ -192,7 +192,8 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
             SegmentSwitch(listOf("PALCO", "PAINEL", "BATERIA"), view, listOf(VoltColors.text, VoltColors.text, VoltColors.text)) { view = it; io.haptics.tick() }
           },
           showKeys = view == 1, keyboardOpen = keyboard, onKeyboard = { keyboard = !keyboard },
-          transport = { DrumTransport(io.drums, io.haptics::tick) },
+          // BATERIA has its own transport row; on the synth screens the bar carries only play/stop.
+          transport = { if (view != 2) DrumTransport(io.drums, io.haptics::tick, full = false) },
           showSynthControls = view != 2,
         )
         if (learnActive) LearnBanner(

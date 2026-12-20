@@ -47,11 +47,29 @@ Seis operadores, 32 algoritmos, envelopes de 4 taxas e 4 níveis, escala de tecl
   </tr>
 </table>
 
+### Bateria eletrônica
+
+Uma terceira tela, **BATERIA**, com um sequenciador de 12 trilhas e oito kits. Nenhuma amostra: cada peça é sintetizada na hora por um de 12 modelos (bumbo e caixa analógicos no estilo 808 e 909, tons, palmas, metais de seis osciladores quadrados para chimbal e prato, cowbell, aro, FM com dois pares de operadores e modelos modais de membrana e caixa com esteira). Uma etapa de "era digital" (taxa de amostragem, bits e compressão µ-law) aproxima o som das máquinas de 8 bits dos anos 80, e a bateria tem o próprio bus: saturação, compressor e uma sala com gate.
+
+- **Kits de fábrica**: Ritmo 808, Ritmo 909, Linn, DMX, Ritmo 707, Rock, Jazz baqueta e Jazz escovinha. São sons inspirados nessas máquinas e estilos, feitos do zero, sem amostras nem ROMs.
+- **Sequenciador**: até 64 passos, comprimento por trilha, swing, velocity, acento, flam, ratchet (até 4x), probabilidade e microtiming por passo; mute e solo; a troca de padrão espera o fim do compasso.
+- **Pads na tela e REC**: os 12 pads tocam na hora; com REC ligado, o que você toca entra no passo mais próximo.
+- **MIDI**: a bateria escuta o canal 10 (configurável) com o mapa General MIDI (36 bumbo, 38 caixa, 42 chimbal…). O arpejador do synth segue o BPM da bateria enquanto ela toca.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/11-bateria.png" alt="Tela BATERIA com o padrão tocando"><br><sub><b>BATERIA</b>: a grade de 12 trilhas nas cores das famílias e os pads.</sub></td>
+    <td width="50%"><img src="docs/screenshots/12-bateria-peca.png" alt="Editor de uma peça da bateria"><br><sub><b>Peça</b>: modelo, afinação, decay, era e os parâmetros do modelo, com a forma de onda da última batida.</sub></td>
+  </tr>
+</table>
+
 ## Estado
 
-Versão 1.1.0. Motor analógico (planos 1 a 5): motor C++ de 16 vozes (3 osciladores, filtro Ladder / Roland 12 dB / Roland 24 dB / Prophet, 2 envelopes, 2 LFOs, poly-mod, modos poly/mono/legato/unison), saída de áudio Oboe de baixa latência, entrada MIDI USB com mapa de controladores de fábrica, a tela de toque (PALCO para tocar e PAINEL para editar, com famílias coloridas, knobs, desenhos e envelopes ao vivo), presets (64 de fábrica nivelados por medição, os seus, navegador, favoritos, importar/exportar, sessão restaurada), MIDI Learn, seis efeitos (distorção, phaser, flanger, chorus, delay, reverb), arpejador, teclado deslizante na tela e polifonia que cai sozinha quando o celular não acompanha (com teto manual de 8, 12 ou 16 vozes em ⋮). Há ainda ícone, "Sobre o Volt" e exportação de log.
+Versão 1.2.0. Motor analógico (planos 1 a 5): motor C++ de 16 vozes (3 osciladores, filtro Ladder / Roland 12 dB / Roland 24 dB / Prophet, 2 envelopes, 2 LFOs, poly-mod, modos poly/mono/legato/unison), saída de áudio Oboe de baixa latência, entrada MIDI USB com mapa de controladores de fábrica, a tela de toque (PALCO para tocar e PAINEL para editar, com famílias coloridas, knobs, desenhos e envelopes ao vivo), presets (64 de fábrica nivelados por medição, os seus, navegador, favoritos, importar/exportar, sessão restaurada), MIDI Learn, seis efeitos (distorção, phaser, flanger, chorus, delay, reverb), arpejador, teclado deslizante na tela e polifonia que cai sozinha quando o celular não acompanha (com teto manual de 8, 12 ou 16 vozes em ⋮). Há ainda ícone, "Sobre o Volt" e exportação de log.
 
 Motor FM de 6 operadores compatível com o DX7 (plano 6; núcleo msfa, extraído do Dexed pelo projeto Synth_Dexed), com os 32 algoritmos, o editor completo (famílias ALGORITMO · OPERADORES · PITCH · LFO), leitura e gravação de `.syx` (cartucho de 32 vozes e voz única) e aftertouch e breath vindos do MIDI. O que foi verificado: testes no PC (as 256 vozes dos cartuchos de fábrica soam, sem NaN e sem aperto do limitador, e a saída do motor coincide com a do msfa chamado direto), as telas e a importação e exportação de `.syx` no emulador, e o build do GitHub Actions a partir de um clone novo. No aparelho (Galaxy S25 Ultra com um Yamaha CK61), o autor testou e relatou que está funcionando; **não houve avaliação voz por voz, nem medição de CPU do FM no celular**.
+
+Bateria eletrônica (versão 1.2.0): 12 modelos sintetizados, 8 kits de fábrica, sequenciador de 12 trilhas com REC e pads, canal MIDI 10 e bus próprio. Verificado por testes no PC (cada peça de cada kit soa e morre, níveis do groove dentro de uma janela, nenhuma alocação no áudio, 3,5 % de um núcleo com 12 vozes por semicolcheia) e pela tela no emulador. **Os kits foram nivelados por medição; ninguém ainda os ouviu com atenção, e nada da bateria foi testado no aparelho** (veja os passos 37 a 47 de `docs/DEVICE-TEST.md`). Para ouvir no PC: `.\tools\render-presets.ps1 -Drums`.
 
 O que foi e o que não foi testado: o motor e os 64 presets são medidos por testes no PC (soam, não geram NaN, liberam as vozes, nível dentro de uma janela); a tela foi vista no emulador. **No aparelho, só foram ouvidos os 10 primeiros presets e o caminho CK61 → som (plano 1).** Os outros 54 presets, os efeitos, o arpejador, o teclado na tela, o MIDI Learn e a polifonia sob carga ainda não foram avaliados no celular: veja `docs/DEVICE-TEST.md`, `docs/PRESET-REVIEW.md` e `docs/NOTES.md`.
 

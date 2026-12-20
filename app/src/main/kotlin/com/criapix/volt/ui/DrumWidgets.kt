@@ -115,16 +115,19 @@ fun PlayButton(drums: DrumState, onStep: () -> Unit, modifier: Modifier = Modifi
   )
 }
 
-/** The compact transport of the top bar, on every screen: play/stop, BPM and the pattern number. */
+/**
+ * The compact drum transport: play/stop, BPM and the pattern number. [full] false (the synth screens' top bar,
+ * where the preset name needs the room) shows only play/stop.
+ */
 @Composable
-fun DrumTransport(drums: DrumState, onStep: () -> Unit) {
+fun DrumTransport(drums: DrumState, onStep: () -> Unit, full: Boolean = true) {
   var bpmDialog by remember { mutableStateOf(false) }
   var patterns by remember { mutableStateOf(false) }
   val idx by drums.patternIndex.collectAsStateWithLifecycle()
   Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
     PlayButton(drums, onStep, height = 34.dp)
-    BpmControl(drums, onTap = { bpmDialog = true })
-    DrumButton("P${DrumUi.patternLabel(idx)}", width = 46.dp, height = 34.dp, onClick = { patterns = true })
+    if (full) BpmControl(drums, onTap = { bpmDialog = true })
+    if (full) DrumButton("P${DrumUi.patternLabel(idx)}", width = 46.dp, height = 34.dp, onClick = { patterns = true })
   }
   if (bpmDialog) BpmDialog(drums, onClose = { bpmDialog = false })
   if (patterns) PatternDialog(drums, onClose = { patterns = false })

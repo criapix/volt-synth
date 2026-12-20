@@ -7,18 +7,26 @@ passos = 12
 batida = 3
 swing = 50
 kit = 07-jazz-baqueta
+BAIXO  = 011-baixo-redondo
+ACORDE = 071-piano-eletrico
+PAD    = 106-cordas-lentas
+setima = sim
 
 [INTRO]
 CND  x..x.xx..x.x|x..x.xx..x.x
 CHF  ...x.....x..|...x.....x..
 BUM  g..g..g..g..|g..g..g..g..
 CX   ............|..g......g..
+BAI  1..3..5..^..|1..3..5..3..
+ACO  x..x..x..x..|x..x..x..x..
 
 [A]
 CND  x..X.xx..X.x|x..X.xx..X.x
 CHF  ...x.....x..|...x.....x..
 BUM  g..g..g..g..|g..g..g..g..
 CX   ..g......g..|.....g.....g
+BAI  1..5..3..v..|1..5..3..5..
+ACO  x....x......|x....x..x...
 
 [B]
 CND  X..X.xX..X.X|X..X.xX..X.X
@@ -26,29 +34,37 @@ CHF  ...x.....x..|...x.....x..
 BUM  x..x..x..x..|x..x..x..x..
 ATQ  X...........|............
 CX   ..g..g..x.g.|..g.x...g.x.
+BAI  1..3..5..^..|1..3..5..3..
+ACO  x..X..x..X..|x..X..x..X..
 
 [AA]
 CND  x..x.xx.....
 BUM  g..g..g.....
 CX   ........g.xg
+BAI  1..3..5..3..
+ACO  x....x......
 
 [AB]
 CND  x..x.x......
 BUM  x..........x
 CX   x.gx.gx.gx.x
 TA   .....x..x...
+BAI  1..5..3..5..
 
 [BA]
 CND  x..x.xx.....
 BUM  x..x..x.....
 CX   x.xx.xx.xg.g
 TM   ......x.x.x.
+BAI  1..5..5..3..
+ACO  x....x......
 
 [BB]
 CND  x..x.x......
 BUM  x..x..x.....
 CX   x.gx.gx.gx.x
 TG   .....x.x.x.x
+BAI  1..3..5..5..
 
 [FINAL]
 CND  x..X.xx..X.x|............
@@ -56,3 +72,5 @@ CHF  ...x.....x..|............
 BUM  g..g..g..g..|X...........
 CX   ..g......g..|X...........
 ATQ  ............|X...........
+BAI  1..3..5..^..|1-----------
+ACO  x..x..x..x..|X-----------

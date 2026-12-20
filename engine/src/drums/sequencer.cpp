@@ -35,6 +35,10 @@ void wrap(Style& st, const Pattern& p) {
   st.has[kPartA] = true;
   st.barSteps = p.length < 1 ? 1 : (p.length > kMaxSteps ? kMaxSteps : p.length);
   st.serial = 0;
+  st.changeMask = 0;
+  st.sevenths = false;
+  for (int i = 0; i < kParts; ++i)
+    for (int l = 0; l < kLayers; ++l) st.tonal[i][l] = TonalTrack{};  // legacy mode: silent tonal tracks
 }
 }  // namespace
 
@@ -106,6 +110,8 @@ void Sequencer::start() {
   endAt_ = 0.0;
   dispStart_ = 0.0;
   qn_ = 0;
+  tqn_ = 0;
+  emittedN_ = 0;
   recHead_ = recCount_ = 0;
   arr_.setStyle(cur_.get());
   arr_.start();
@@ -118,6 +124,7 @@ void Sequencer::finishRun() {
   playing_ = false;
   ending_ = false;
   qn_ = 0;
+  tqn_ = 0;
   recHead_ = recCount_ = 0;
   arr_.stop();
 }
@@ -131,6 +138,7 @@ void Sequencer::stop() {
   playing_ = false;
   ending_ = false;
   qn_ = 0;
+  tqn_ = 0;
   recHead_ = recCount_ = 0;
   arr_.stop();
 }
@@ -152,6 +160,7 @@ void Sequencer::retime(double ratio) {
   dispStart_ = map(dispStart_);
   endAt_ = map(endAt_);
   for (int i = 0; i < qn_; ++i) q_[i].t = map(q_[i].t);
+  for (int i = 0; i < tqn_; ++i) tq_[i].t = map(tq_[i].t);
   for (int i = 0; i < recCount_; ++i) {
     StepRec& r = recs_[(recHead_ + i) % kRecs];
     r.start = map(r.start);
@@ -202,6 +211,29 @@ void Sequencer::scheduleStep(double nominalStart) {
   const double swingDelay = swingOn ? (2.0 * clampf((float)pat.swing, 50.0f, 75.0f) / 100.0 - 1.0) * sps : 0.0;
   const double flam = kFlamSeconds * (double)sr_;
 
+  // The step's tick: nominal start plus swing, with a snapshot of the part's tonal tracks.
+  if (tqn_ < kTickQueue) {
+    TonalTrack* snap = snaps_[snapNext_];
+    snapNext_ = (snapNext_ + 1) % kSnaps;
+    for (int l = 0; l < kLayers; ++l) snap[l] = cur_->tonal[a.part][l];
+    StepTick tk;
+    tk.part = a.part;
+    tk.step = a.step;
+    tk.run = a.run;
+    tk.stepsPerBeat = spb;
+    tk.barSteps = cur_->barSteps;
+    tk.changeMask = cur_->changeMask;
+    tk.sevenths = cur_->sevenths;
+    tk.tonal = snap;
+    const double tt = nominalStart + swingDelay;
+    int i = 0;
+    while (i < tqn_ && tq_[i].t > tt) ++i;
+    std::memmove(&tq_[i + 1], &tq_[i], sizeof(QTick) * (size_t)(tqn_ - i));
+    tq_[i].t = tt;
+    tq_[i].tk = tk;
+    ++tqn_;
+  }
+
   bool anySolo = false;
   const int tc = std::min<int>(pat.trackCount, kMaxPatternTracks);
   for (int t = 0; t < tc; ++t)
@@ -230,6 +262,7 @@ void Sequencer::scheduleStep(double nominalStart) {
 }
 
 int Sequencer::advance(int n, SeqHit* out, int maxOut) {
+  emittedN_ = 0;
   if (!playing_ || n <= 0) return 0;
   const int64_t endPos = pos_ + n;
   // Schedule every step whose earliest possible hit (half a step early for micro, plus the flam
@@ -252,6 +285,17 @@ int Sequencer::advance(int n, SeqHit* out, int maxOut) {
     out[count++] = h;
     --qn_;
   }
+
+  emittedN_ = 0;
+  while (tqn_ > 0 && emittedN_ < kMaxTicks) {
+    const QTick& e = tq_[tqn_ - 1];
+    const int64_t at = roundSample(e.t);
+    if (at >= endPos) break;
+    StepTick tk = e.tk;
+    tk.offset = (int)std::min<int64_t>(n - 1, std::max<int64_t>(0, at - pos_));
+    emitted_[emittedN_++] = tk;
+    --tqn_;
+  }
   pos_ = endPos;
 
   // The step playing now is the latest scheduled one that has started.
@@ -265,8 +309,14 @@ int Sequencer::advance(int n, SeqHit* out, int maxOut) {
   }
 
   // The ending is over: the run stops once its last hits are out (a late micro or swing hit may trail the step).
-  if (ending_ && (double)pos_ >= endAt_ && (qn_ == 0 || (double)pos_ >= endAt_ + samplesPerStep())) finishRun();
+  if (ending_ && (double)pos_ >= endAt_ && ((qn_ == 0 && tqn_ == 0) || (double)pos_ >= endAt_ + samplesPerStep())) finishRun();
   return count;
+}
+
+int Sequencer::ticks(StepTick* out, int max) const {
+  const int c = std::min(emittedN_, max);
+  for (int i = 0; i < c; ++i) out[i] = emitted_[i];
+  return c;
 }
 
 int Sequencer::part() const { return playing_ ? dispPart_ : -1; }

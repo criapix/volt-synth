@@ -11,12 +11,19 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 RITMOS = os.path.join(ROOT, "app", "src", "main", "assets", "ritmos")
 KITS = os.path.join(ROOT, "app", "src", "main", "assets", "drumkits")
+PRESETS = os.path.join(ROOT, "app", "src", "main", "assets", "presets", "factory")
 
 SHORT = ["BUM", "CX", "PLM", "TG", "TM", "TA", "CHF", "CHA", "ATQ", "CND", "P1", "P2", "P3", "P4", "P5", "P6"]
 PARTS = ["INTRO", "A", "B", "AA", "AB", "BA", "BB", "FINAL"]
 FILLS = {"AA", "AB", "BA", "BB"}
 SYMBOLS = set(".xXgf234mMsStT")
-HEADER = {"nome", "categoria", "bpm", "compasso", "passos", "batida", "swing", "kit", "P1", "P2", "P3", "P4", "P5", "P6"}
+# Acompaniment (acomp design 3): tonal tracks, one character a step.
+TONAL = {"BAI": set(".123456789^v-g"), "ACO": set(".xXg-"), "PAD": set(".xXg-w")}
+PRESET_KEYS = ("BAIXO", "ACORDE", "PAD")
+HEADER = {
+    "nome", "categoria", "bpm", "compasso", "passos", "batida", "swing", "kit", "P1", "P2", "P3", "P4", "P5", "P6",
+    "BAIXO", "ACORDE", "PAD", "troca", "setima",
+}
 REQUIRED = {"nome", "categoria", "bpm", "compasso", "passos", "kit"}
 CATEGORIES = {"brasil": "Brasil", "rock-pop": "Rock e Pop", "groove": "Groove", "latino-jazz": "Latino e Jazz"}
 # Arranger design 6.3: the named percussion sounds (assets/percussao.json).
@@ -29,6 +36,7 @@ PERC = {
 KIT_IDS = {"09-estudio", "10-latino"}
 if os.path.isdir(KITS):
     KIT_IDS |= {f[:-5] for f in os.listdir(KITS) if f.endswith(".json")}
+PRESET_STEMS = {f[:-5] for f in os.listdir(PRESETS) if f.endswith(".json")} if os.path.isdir(PRESETS) else None
 
 
 def check(path):
@@ -64,12 +72,12 @@ def check(path):
         bits = line.split(None, 1)
         key = bits[0]
         steps = "".join(bits[1].split()).replace("|", "") if len(bits) > 1 else ""
-        if key not in SHORT:
+        if key not in SHORT and key not in TONAL:
             errs.append(f"{n}: trilha desconhecida '{key}'")
             continue
         if key in parts[cur]:
             errs.append(f"{n}: trilha {key} repetida em [{cur}]")
-        bad = set(steps) - SYMBOLS
+        bad = set(steps) - TONAL.get(key, SYMBOLS)
         if bad:
             errs.append(f"{n}: símbolos inválidos {''.join(sorted(bad))!r}")
         if not steps:
@@ -101,6 +109,29 @@ def check(path):
     for p in ("P1", "P2", "P3", "P4", "P5", "P6"):
         if p in head and head[p] not in PERC:
             errs.append(f"{p} = '{head[p]}' não é um som de percussão conhecido")
+    for k in PRESET_KEYS:
+        v = head.get(k)
+        if v is None:
+            continue
+        stem = v.removeprefix("factory:")
+        if not v or any(c.isspace() for c in v):
+            errs.append(f"{k} deve ser o nome de um preset")
+        elif PRESET_STEMS is not None and stem not in PRESET_STEMS:
+            errs.append(f"{k} = '{v}': preset não existe em assets/presets/factory")
+    beats = max(1, bar // int(head.get("batida", "4"))) if head.get("batida", "4") in ("3", "4") else 4
+    if "troca" in head:
+        try:
+            tb = [int(x) for x in head["troca"].split(",")]
+        except ValueError:
+            errs.append("troca deve ser uma lista de tempos, como 1,3")
+            tb = []
+        for b in tb:
+            if not 1 <= b <= beats:
+                errs.append(f"troca = {b}: o compasso tem {beats} tempos")
+        if len(set(tb)) != len(tb):
+            errs.append("troca repete um tempo")
+    if head.get("setima", "não").lower() not in ("sim", "não", "nao"):
+        errs.append("setima deve ser 'sim' ou 'não'")
     folder = os.path.basename(os.path.dirname(path))
     if folder in CATEGORIES and head.get("categoria") != CATEGORIES[folder]:
         errs.append(f"categoria deve ser '{CATEGORIES[folder]}' nesta pasta")
@@ -124,7 +155,8 @@ def check(path):
             errs.append(f"[{name}]: {size} passos não é múltiplo de passos = {bar}")
         if name in FILLS and size != bar:
             errs.append(f"[{name}]: uma virada tem exatamente 1 compasso ({bar} passos), tem {size}")
-        if not any(c != "." for s in tracks.values() for c in s):
+        # "nenhum passo ligado" is about the drums: tonal lines alone do not make a part.
+        if not any(c != "." for k, s in tracks.items() if k in SHORT for c in s):
             errs.append(f"[{name}]: nenhum passo ligado")
         for key, s in tracks.items():
             if key in ("P1", "P2", "P3", "P4", "P5", "P6") and head.get(key) is None and any(c != "." for c in s):

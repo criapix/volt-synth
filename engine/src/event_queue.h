@@ -22,7 +22,7 @@ struct Event {
 // Single-producer / single-consumer ring. push() from one thread at a time, pop() from another.
 class EventQueue {
  public:
-  static constexpr int kCapacity = 1024;  // power of two
+  static constexpr int kCapacity = 4096;  // power of two: three layer patches (264 events each) plus a main patch must fit
 
   bool push(const Event& e) {
     uint32_t w = write_.load(std::memory_order_relaxed);

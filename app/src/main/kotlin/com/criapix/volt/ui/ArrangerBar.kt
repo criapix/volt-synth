@@ -100,7 +100,7 @@ private val DARK_BUTTON = Color(0xFF181A1F)
 
 /** A 0.3..1 pulse for the blinking and armed buttons; read it only inside draw blocks so the bar does not recompose. */
 @Composable
-private fun rememberPulse(): State<Float> =
+internal fun rememberPulse(): State<Float> =
   rememberInfiniteTransition(label = "arranger").animateFloat(0.3f, 1f, infiniteRepeatable(tween(380, easing = LinearEasing), RepeatMode.Reverse), label = "pulse")
 
 /**
@@ -189,26 +189,38 @@ fun PartTabs(drums: DrumState, onStep: () -> Unit, modifier: Modifier = Modifier
   }
 }
 
-/** A two-option segment, as high as the tabs row (the shared SegmentSwitch is 36 dp tall). */
+/**
+ * A short segment, as high as the tabs row (the shared SegmentSwitch is 36 dp tall). [fill] gives every option the same
+ * share of the width (for a segment inside a fixed-width box); [hue] colours the chosen option.
+ */
 @Composable
-fun MiniSegment(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+fun MiniSegment(
+  options: List<String>, selected: Int, modifier: Modifier = Modifier, hue: Color = Hues.drumPerc, fill: Boolean = false,
+  fontSize: androidx.compose.ui.unit.TextUnit = 10.sp, hPad: Dp = 8.dp, onSelect: (Int) -> Unit,
+) {
   Row(modifier.fillMaxHeight().background(VoltColors.background, RoundedCornerShape(8.dp)).border(1.dp, VoltColors.raised, RoundedCornerShape(8.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
     options.forEachIndexed { i, o ->
       val on = i == selected
       Box(
-        Modifier.fillMaxHeight().background(if (on) Hues.drumPerc else Color.Transparent, RoundedCornerShape(6.dp)).clickable { if (!on) onSelect(i) }.padding(horizontal = 8.dp),
+        Modifier.let { if (fill) it.weight(1f) else it }.fillMaxHeight().background(if (on) hue else Color.Transparent, RoundedCornerShape(6.dp)).clickable { if (!on) onSelect(i) }.padding(horizontal = hPad),
         contentAlignment = Alignment.Center,
-      ) { Text(o, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, color = if (on) Color(0xFF0B0C11) else VoltColors.dim, maxLines = 1, softWrap = false) }
+      ) { Text(o, fontSize = fontSize, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, color = if (on) Color(0xFF0B0C11) else VoltColors.dim, maxLines = 1, softWrap = false) }
     }
   }
 }
 
-/** The one-row strip of the PALCO screen: the rhythm's name (opens the picker), the arranger buttons and play/stop. */
+/**
+ * The one-row strip of the PALCO screen: the rhythm's name (opens the picker), the arranger buttons, the accompaniment's
+ * mode and chord (when [accomp] is given) and play/stop. It must fit 832 dp: the buttons give up room first.
+ */
 @Composable
-fun ArrangerStrip(drums: DrumState, ritmoName: String, onPicker: () -> Unit, onStep: () -> Unit, modifier: Modifier = Modifier) {
-  Row(modifier.fillMaxWidth().height(34.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+fun ArrangerStrip(
+  drums: DrumState, ritmoName: String, onPicker: () -> Unit, onStep: () -> Unit, modifier: Modifier = Modifier,
+  accomp: com.criapix.volt.accomp.AccompState? = null,
+) {
+  Row(modifier.fillMaxWidth().height(34.dp), horizontalArrangement = Arrangement.spacedBy(if (accomp != null) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
     Box(
-      Modifier.width(132.dp).fillMaxHeight().background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable(onClick = onPicker).padding(horizontal = 8.dp),
+      Modifier.width(if (accomp != null) 96.dp else 132.dp).fillMaxHeight().background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable(onClick = onPicker).padding(horizontal = 8.dp),
       contentAlignment = Alignment.CenterStart,
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,6 +229,7 @@ fun ArrangerStrip(drums: DrumState, ritmoName: String, onPicker: () -> Unit, onS
       }
     }
     ArrangerBar(drums, onStep, Modifier.weight(1f), height = 34.dp, compact = true)
+    if (accomp != null) AccompBar(accomp, onStep, height = 34.dp, compact = true)
     PlayButton(drums, onStep, height = 34.dp)
   }
 }

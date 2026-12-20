@@ -120,4 +120,152 @@ class RitmoTextTest {
     assertTrue(t.contains("nome = Um")); assertTrue(t.contains("P1 = surdo")); assertTrue(t.contains("[FINAL]"))
     assertNotNull(RitmoText.parse(t))
   }
+
+  // ---- accompaniment notation (acomp design 3) ----
+
+  private val drum = "BUM  X...x...X...x..."
+
+  @Test fun bassSymbolsMapToTheirSteps() {
+    val r = RitmoText.parse(withPart("$drum\nBAI  1.357^v-g2469.8."))
+    val s = r.harmony[Parts.A]!!.bass
+    assertEquals(16, s.length)
+    assertEquals(TStep(TStep.NOTE, 100, 1), s.steps[0])
+    assertEquals(TStep(), s.steps[1])
+    assertEquals(TStep(TStep.NOTE, 100, 3), s.steps[2])
+    assertEquals(TStep(TStep.NOTE, 100, 5), s.steps[3])
+    assertEquals(TStep(TStep.NOTE, 100, 7), s.steps[4])
+    assertEquals(TStep(TStep.APPROACH_UP, 90, 0), s.steps[5])
+    assertEquals(TStep(TStep.APPROACH_DOWN, 90, 0), s.steps[6])
+    assertEquals(TStep(TStep.TIE, 100, 0), s.steps[7])
+    assertEquals(TStep(TStep.NOTE, 45, 1), s.steps[8])  // ghost root
+    assertEquals(TStep(TStep.NOTE, 100, 2), s.steps[9])
+    assertEquals(TStep(TStep.NOTE, 100, 9), s.steps[12])
+    assertEquals(TStep(TStep.NOTE, 100, 8), s.steps[14])
+    assertTrue(r.harmony[Parts.B] == null)
+  }
+
+  @Test fun chordAndPadSymbolsMapToTheirSteps() {
+    val r = RitmoText.parse(withPart("$drum\nACO  ..x.X.g.-.......\nPAD  w.......x.-.g..."))
+    val a = r.harmony[Parts.A]!!
+    assertEquals(TStep(TStep.NOTE, 100, 0), a.chord.steps[2])
+    assertEquals(TStep(TStep.NOTE, 124, 0), a.chord.steps[4])
+    assertEquals(TStep(TStep.NOTE, 45, 0), a.chord.steps[6])
+    assertEquals(TStep(TStep.TIE, 100, 0), a.chord.steps[8])
+    assertEquals(TStep(TStep.HOLD, 100, 0), a.pad.steps[0])
+    assertEquals(TStep(TStep.NOTE, 100, 0), a.pad.steps[8])
+    assertEquals(TStep(TStep.TIE, 100, 0), a.pad.steps[10])
+    assertTrue(a.bass.isEmpty() && a.bass.length == 0)
+  }
+
+  @Test fun tonalLinesAreCheckedLikeDrumLines() {
+    fails(withPart("$drum\nBAI  1...5..."), "tamanhos")
+    fails(withPart("$drum\nBAI  1...5...1...5...\nBAI  1...5...1...5..."), "repetida")
+    fails(withPart("$drum\nBAI  1...5...1...5..0"), "símbolos")   // there is no degree 0
+    fails(withPart("$drum\nACO  w..............."), "símbolos")  // 'w' is for the pad
+    fails(withPart("$drum\nACO  ..x...^........."), "símbolos")
+    fails(withPart("$drum\nPAD  w...............\nPAD  w..............."), "repetida")
+    fails(withPart("$drum\nBAI  1...5...1...5...1"), "tamanhos")
+  }
+
+  @Test fun theErrorsCarryTheLineNumberOfTheTonalLine() {
+    try { RitmoText.parse(withPart("$drum\nACO  ..x...?.........")); fail() }
+    catch (e: RitmoParseException) { assertTrue(e.message!!, e.message!!.startsWith("linha ")); assertTrue(e.line > 0) }
+  }
+
+  @Test fun aPartWithOnlyTonalLinesStillHasNoDrumStep() {
+    fails(withPart("BUM  ................\nBAI  1...5...1...5..."), "nenhum passo ligado")
+    fails(withPart("ACO  x...x...x...x..."), "nenhum passo ligado")
+  }
+
+  @Test fun anAllRestTonalLineIsTheSameAsNoLine() {
+    val a = RitmoText.parse(withPart("$drum\nBAI  ................"))
+    val b = RitmoText.parse(withPart(drum))
+    assertEquals(b, a)
+    assertTrue(a.harmony.all { it == null })
+  }
+
+  @Test fun theAccompanimentHeaderKeys() {
+    val r = RitmoText.parse(withPart(drum, "BAIXO = 011-baixo-redondo\nACORDE = 071-piano-eletrico\nPAD = 050-cordas-suaves\ntroca = 1,3\nsetima = sim"))
+    assertEquals(listOf("011-baixo-redondo", "071-piano-eletrico", "050-cordas-suaves"), r.presets)
+    assertEquals(listOf(1, 3), r.changeBeats)
+    assertEquals(0b101, r.changeMask())
+    assertTrue(r.sevenths)
+    val d = RitmoText.parse(withPart(drum))
+    assertEquals(listOf<String?>(null, null, null), d.presets); assertEquals(emptyList<Int>(), d.changeBeats); assertFalse(d.sevenths)
+    assertFalse(RitmoText.parse(withPart(drum, "setima = não")).sevenths)
+    assertFalse(RitmoText.parse(withPart(drum, "setima = nao")).sevenths)
+  }
+
+  @Test fun theAccompanimentHeaderIsChecked() {
+    fails(withPart(drum, "troca = 5"), "troca", "4 tempos")
+    fails(withPart(drum, "troca = 0"), "troca")
+    fails(withPart(drum, "troca = a,b"), "troca")
+    fails(withPart(drum, "troca = 1,1"), "troca")
+    fails(withPart(drum, "setima = talvez"), "setima")
+    fails(withPart(drum, "BAIXO ="), "BAIXO")
+    try { RitmoText.parse(withPart(drum, "PAD = nao-existe"), knownPresets = setOf("050-cordas-suaves")); fail() }
+    catch (e: RitmoParseException) { assertTrue(e.message!!.contains("PAD")) }
+    RitmoText.parse(withPart(drum, "PAD = 050-cordas-suaves"), knownPresets = setOf("050-cordas-suaves"))
+  }
+
+  @Test fun theChangeBeatsFitTheBar() {
+    // A waltz bar of 12 steps at 4 steps a beat has 3 beats.
+    val waltz = """
+      nome = V
+      categoria = Latino e Jazz
+      bpm = 100
+      compasso = 3/4
+      passos = 12
+      batida = 4
+      kit = k
+      troca = 3
+      [A]
+      BUM  X...x...x...
+      [AA]
+      BUM  X...x...x...
+    """.trimIndent()
+    assertEquals(listOf(3), RitmoText.parse(waltz).changeBeats)
+    fails(waltz.replace("troca = 3", "troca = 4"), "3 tempos")
+  }
+
+  @Test fun formatWritesTheAccompanimentAndReadsBack() {
+    val text = withPart(
+      "$drum\nBAI  1...5.^.1...7.v-\nACO  ..x...x...x...X-\nPAD  w.......x...g...",
+      "BAIXO = 011-baixo-redondo\nPAD = 050-cordas-suaves\ntroca = 1,3\nsetima = sim",
+    )
+    val r = RitmoText.parse(text)
+    val out = RitmoText.format(r)
+    assertTrue(out, out.contains("BAIXO = 011-baixo-redondo")); assertTrue(out.contains("troca = 1,3")); assertTrue(out.contains("setima = sim"))
+    assertTrue(out.contains("BAI 1...5.^.1...7.v-")); assertTrue(out.contains("ACO ..x...x...x...X-")); assertTrue(out.contains("PAD w.......x...g..."))
+    assertEquals(r, RitmoText.parse(out))
+    assertFalse(out.contains("ACORDE"))
+  }
+
+  @Test fun formatWritesBarSeparatorsOnTonalLinesToo() {
+    val r = RitmoText.parse(withPart("BUM  X...x...X...x...X...x...X...x...\nBAI  1...5...1...5...1...5...1...7..."))
+    assertEquals(32, r.part(Parts.A)!!.length)
+    val out = RitmoText.format(r)
+    assertTrue(out, out.contains("BAI 1...5...1...5...|1...5...1...7..."))
+    assertEquals(r, RitmoText.parse(out))
+  }
+
+  @Test fun theTonalSymbolHelpersRoundTrip() {
+    for (layer in 0..2) for (c in TonalSymbols.ALLOWED[layer]) {
+      val s = TonalSymbols.step(layer, c)!!
+      assertEquals("layer $layer '$c'", c, TonalSymbols.symbol(layer, s))
+    }
+    assertEquals(null, TonalSymbols.step(1, 'w')); assertEquals(null, TonalSymbols.step(0, 'x'))
+  }
+
+  @Test fun theTapCycleWalksTheDocumentedSymbols() {
+    fun walk(layer: Int): String {
+      var s = TStep(); val sb = StringBuilder()
+      repeat(TonalSymbols.CYCLE[layer].size) { s = TonalSymbols.next(layer, s); sb.append(TonalSymbols.symbol(layer, s)) }
+      return sb.toString()
+    }
+    assertEquals("1357" + "8^-.", walk(0))
+    assertEquals("xX-.", walk(1))
+    assertEquals("wx-.", walk(2))
+    assertEquals(TStep(), TonalSymbols.next(0, TStep(TStep.NOTE, 100, 4)))  // '4' is not in the cycle: back to a rest
+  }
 }

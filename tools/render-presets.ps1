@@ -4,7 +4,10 @@
 #         .\tools\render-presets.ps1 -Drums     (every drum kit playing the same groove -> build\render-drums)
 #         .\tools\render-presets.ps1 -Ritmos    (every factory rhythm: intro, A, fill, B, fill, A, final -> build\render-ritmos)
 #                                               -SkipExport reuses the .ritmo.txt files already in build\render-ritmos\in
-param([switch]$Stress, [switch]$Drums, [switch]$Ritmos, [switch]$SkipExport, [switch]$NoOpen)
+#                                               (the rhythms also play the accompaniment: SPLIT with a left-hand progression)
+#         .\tools\render-presets.ps1 -Harmonizador  (mode AUTO: simple melodies, one WAV each -> build\render-harmonizer;
+#                                               uses the first rhythm of build\render-ritmos\in when it exists, else a plain 4/4)
+param([switch]$Stress, [switch]$Drums, [switch]$Ritmos, [switch]$Harmonizador, [switch]$SkipExport, [switch]$NoOpen)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\env.ps1"
 $root = Split-Path $PSScriptRoot -Parent
@@ -38,6 +41,15 @@ if ($Ritmos) {
   }
   # 2. build (done above), 3. render, 4. index.html (written by volt_render next to the WAVs)
   & "$root\build\engine\volt_render.exe" --ritmos $in $out
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  if (-not $NoOpen) { Start-Process "$out\index.html" }
+  exit 0
+}
+if ($Harmonizador) {
+  $out = "$root\build\render-harmonizer"
+  $in = "$root\build\render-ritmos\in"
+  if (Get-ChildItem $in -Filter "*.ritmo.txt" -ErrorAction SilentlyContinue) { & "$root\build\engine\volt_render.exe" --harmonizer $out $in }
+  else { & "$root\build\engine\volt_render.exe" --harmonizer $out }
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   if (-not $NoOpen) { Start-Process "$out\index.html" }
   exit 0

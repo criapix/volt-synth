@@ -64,7 +64,7 @@ private val COMPACT_WIDTH = 900.dp
  * (the part being edited) on the left and the pads on the right. BATERIA | PERCUSSÃO chooses tracks 1..10 or P1..P6.
  */
 @Composable
-fun BateriaScreen(drums: DrumState, onStep: () -> Unit) {
+fun BateriaScreen(drums: DrumState, onStep: () -> Unit, accomp: com.criapix.volt.accomp.AccompState? = null) {
   var editor by rememberSaveable { mutableStateOf(-1) }  // track whose piece editor is open
   var kitCard by rememberSaveable { mutableStateOf(false) }
   var kitPicker by remember { mutableStateOf(false) }
@@ -72,22 +72,38 @@ fun BateriaScreen(drums: DrumState, onStep: () -> Unit) {
   var bpmDialog by remember { mutableStateOf(false) }
   var detail by remember { mutableStateOf<Pair<Int, Int>?>(null) }
   val perc by drums.showPerc.collectAsStateWithLifecycle()
+  // 0 = the segment follows showPerc (BATERIA / PERCUSSÃO); 2 = HARMONIA; 3 = ACOMP.
+  var extra by rememberSaveable { mutableStateOf(0) }
+  val shown = if (accomp == null && extra == 3) 0 else extra
 
   BoxWithConstraints(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalCompactBar provides (maxWidth < COMPACT_WIDTH)) {
       Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         TopRow(drums, onStep, onRitmo = { ritmoPicker = true }, onKit = { kitPicker = true }, onKitCard = { kitCard = true }, onBpm = { bpmDialog = true })
         ArrangerBar(drums, onStep, Modifier.fillMaxWidth(), height = 34.dp)
+        if (accomp != null) AccompBar(accomp, onStep, Modifier.fillMaxWidth(), height = 34.dp)
         Row(Modifier.fillMaxWidth().height(30.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           PartTabs(drums, onStep, Modifier.weight(1f), height = 30.dp)
-          MiniSegment(listOf("BATERIA", "PERCUSSÃO"), if (perc) 1 else 0) { drums.setShowPerc(it == 1); onStep() }
+          val labels = if (accomp != null) listOf("BATERIA", "PERCUSSÃO", "HARMONIA", "ACOMP") else listOf("BATERIA", "PERCUSSÃO", "HARMONIA")
+          val sel = if (shown != 0) labels.indexOf(if (shown == 2) "HARMONIA" else "ACOMP") else if (perc) 1 else 0
+          MiniSegment(labels, sel, hPad = 5.dp) {
+            if (it <= 1) { extra = 0; drums.setShowPerc(it == 1) } else extra = if (labels[it] == "HARMONIA") 2 else 3
+            onStep()
+          }
         }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          StepGrid(
-            drums, perc, onStep, onDetail = { t, s -> drums.selectTrack(t); detail = t to s },
-            onEditor = { drums.selectTrack(it); editor = it }, modifier = Modifier.weight(1f).fillMaxHeight(),
-          )
-          PadArea(drums, perc, Modifier.width(236.dp).fillMaxHeight())
+        when {
+          shown == 3 && accomp != null -> AccompTab(accomp, onStep, Modifier.weight(1f).fillMaxWidth())
+          shown == 2 -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            HarmoniaGrid(drums, onStep, Modifier.weight(1f).fillMaxHeight())
+            PadArea(drums, perc, Modifier.width(236.dp).fillMaxHeight())
+          }
+          else -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StepGrid(
+              drums, perc, onStep, onDetail = { t, s -> drums.selectTrack(t); detail = t to s },
+              onEditor = { drums.selectTrack(it); editor = it }, modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            PadArea(drums, perc, Modifier.width(236.dp).fillMaxHeight())
+          }
         }
       }
     }

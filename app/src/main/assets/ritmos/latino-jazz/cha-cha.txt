@@ -7,6 +7,10 @@ passos = 16
 batida = 4
 swing = 50
 kit = 10-latino
+BAIXO  = 011-baixo-redondo
+ACORDE = 071-piano-eletrico
+PAD    = 100-pad-com-chorus
+troca  = 1
 P1 = cowbell
 P2 = guiro
 P3 = conga
@@ -20,6 +24,8 @@ P3   ................|..m.s.x...m.s.x.
 P4   ................|x.m.x.m.x.m.x.m.
 BUM  ................|x.......x.......
 CX   ................|............x.x.
+BAI  1...5...1.......|1...5...1...5.5.
+ACO  ................|x...x...x...x.x.
 
 [A]
 BUM  x.......x.......
@@ -28,6 +34,8 @@ P1   m...x...m...x...
 P2   x...x...x...x.xx
 P3   ..m.s.x...m.s.x.
 P4   x.m.x.m.x.m.x.m.
+BAI  1...5...1...5.5.
+ACO  x...x...x...x.x.
 
 [B]
 BUM  x.......x.......|x.......x.....x.
@@ -37,30 +45,38 @@ P1   x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x.
 P2   x...x...x...x.xx|x...x...x...x.xx
 P3   ..m.s.x...m.s.x.|..m.s.x.m.m.s.xx
 P5   x...x.x...x...x.|x...x...x.x...x.
+BAI  1...5...1...5.^.|1...5...1.3.5.5.
+ACO  x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x.
 
 [AA]
 BUM  x.......x.......
 CX   ....x...x.x.x.x.
 P1   m...x...m...x...
 P3   ..m.s.x.m.m.s.xx
+BAI  1...5...3.3.5.5.
+ACO  x...x...x...x.x.
 
 [AB]
 BUM  x.......x.......
 CX   ....x...x.x.xxxx
 P1   m...x...m...x.x.
 P5   x.x.x.x.xxxxxxxx
+BAI  1...5...5.5.5.5.
 
 [BA]
 BUM  x.......x.......
 CX   ....x...x...x.x.
 P1   x.x.x.x.x.x.x...
 P3   ........x.x.s.xx
+BAI  1.1.5.5.1.1.5...
+ACO  x.x.x.x.x.x.x.x.
 
 [BB]
 BUM  x.......x.......
 CX   ....x...x.x.xxxx
 P1   x.x.x.x.x.x.xxxx
 P5   ....X...X.X.xxxx
+BAI  1.1.1.1.5.5.5.5.
 
 [FINAL]
 BUM  x.......x.......|X...............
@@ -70,3 +86,5 @@ P1   m...x...m...x...|X...............
 P2   x...x...x...x.xx|................
 P3   ..m.s.x...m.s.x.|S...............
 P4   x.m.x.m.x.m.x.m.|................
+BAI  1...5...1...5.5.|1---------------
+ACO  x...x...x...x.x.|X---------------

@@ -32,6 +32,7 @@ endif()
 add_library(volt_engine STATIC
   src/params.cpp
   src/voice.cpp
+  src/synth_core.cpp
   src/engine.cpp
   src/filter.cpp
   src/fx/fx_sst.cpp
@@ -101,6 +102,12 @@ if (VOLT_TESTS)
   if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_drum_perc.cpp)
     target_sources(volt_tests PRIVATE tests/test_drum_perc.cpp)
   endif()
+  # Plan 9 fronts' test files join the build as soon as they exist.
+  foreach(f test_layers.cpp test_style_v2.cpp test_accomp_chords.cpp test_accomp_harmonizer.cpp test_accomp_player.cpp test_accomp_e2e.cpp)
+    if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/${f})
+      target_sources(volt_tests PRIVATE tests/${f})
+    endif()
+  endforeach()
   target_link_libraries(volt_tests PRIVATE volt_engine)
   set(VOLT_PRESETS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/presets/factory)
   target_compile_definitions(volt_tests PRIVATE VOLT_PRESETS_DIR="${VOLT_PRESETS_DIR}")
@@ -114,6 +121,7 @@ if (VOLT_TESTS)
     VOLT_DX7_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/dx7")
   add_executable(volt_bench tests/bench.cpp)
   target_link_libraries(volt_bench PRIVATE volt_engine)
+  target_compile_definitions(volt_bench PRIVATE VOLT_PRESETS_DIR="${VOLT_PRESETS_DIR}")
   add_executable(fx_dump tests/fx_dump.cpp)
   target_link_libraries(fx_dump PRIVATE volt_engine)
   target_compile_definitions(fx_dump PRIVATE FMT_HEADER_ONLY=1)

@@ -8,6 +8,7 @@
 #include "drums/pattern.h"
 #include "drums/style.h"
 #include "engine.h"
+#include "preset_file.h"
 
 using namespace volt;
 
@@ -129,6 +130,74 @@ int main(int argc, char** argv) {
     }
     double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("arranger: 16 tracks every 16th in a full 8-part rhythm, commands, room + compressor, %.1fx real time, %.1f %% of one core\n", 10.0 / sec, 100.0 * sec / 10.0);
+  }
+  {
+    // Accompaniment (plan 9 / acomp design 7.7): the main synth with 16 voices + the drums playing a Samba-like
+    // style + the three layers full (bass 2, chord 6, pad 6 voices) with the factory presets baixo-redondo,
+    // piano-eletrico and cordas-suaves. The whole thing must stay under 25 % of one core.
+    auto run = [&](bool withLayers, bool withDrums) {
+      Engine e;
+      e.setSampleRate(48000.0f);
+      e.post({Event::SetParam, kFilterModel, norm(kFilterModel, 0.0f)});
+      e.post({Event::SetParam, kOsc2Level, 1.0f});
+      e.post({Event::SetParam, kOsc3Level, 1.0f});
+      e.post({Event::SetParam, kFilterCutoff, norm(kFilterCutoff, 2000.0f)});
+      for (int n = 0; n < 16; ++n) e.post({Event::NoteOn, 36 + 3 * n, 0.8f});
+      if (withDrums) {
+        auto st = std::make_unique<drums::Style>();
+        st->barSteps = 16; st->serial = 1;
+        const int density[8] = {4, 8, 1, 2, 4, 16, 3, 5};  // kick, snare, ... a busy samba-like bar
+        for (int p = 0; p < drums::kParts; ++p) {
+          drums::Pattern& pat = st->parts[p];
+          pat.length = 16; pat.stepsPerBeat = 4; pat.swing = 54; pat.trackCount = 8;
+          for (int t = 0; t < 8; ++t) {
+            pat.tracks[t].voice = (uint8_t)t; pat.tracks[t].length = 16;
+            for (int i = 0; i < 16; ++i) if (i % (16 / (density[t] > 16 ? 16 : density[t])) == 0 || (t == 1 && i % 3 == 0)) { pat.tracks[t].steps[i].on = 1; pat.tracks[t].steps[i].velocity = 105; }
+          }
+          st->has[p] = true;
+          for (int l = 0; l < drums::kLayers; ++l) {
+            drums::TonalTrack& tt = st->tonal[p][l];
+            tt.length = 16;
+            for (int i = 0; i < 16; ++i) { tt.steps[i].kind = (i % 4 == 0) ? drums::kTonNote : drums::kTonRest; tt.steps[i].velocity = 100; tt.steps[i].degree = 1; }
+          }
+        }
+        std::vector<int32_t> v(drums::styleInts(*st));
+        drums::encodeStyle(*st, v.data());
+        e.postStyle(v.data(), (int)v.size(), false);
+        e.post({Event::DrumParam, drums::kCompOn, 1.0f});
+        e.post({Event::DrumParam, drums::kRoomLevel, 0.6f});
+        e.post({Event::DrumBpm, 0, 100.0f});
+        e.post({Event::DrumPlay, 1, 0.0f});
+      }
+      if (withLayers) {
+        const char* stems[3] = {"011-baixo-redondo", "071-piano-eletrico", "050-cordas-suaves"};
+        const int notes[3][6] = {{36, 43, 0, 0, 0, 0}, {60, 64, 67, 71, 74, 76}, {55, 59, 62, 65, 69, 72}};
+        const int counts[3] = {2, 6, 6};
+        for (int l = 0; l < 3; ++l) {
+          PresetFile pf;
+          if (!readPreset(std::string(VOLT_PRESETS_DIR) + "/" + stems[l] + ".json", pf)) { std::printf("bench: preset %s not found\n", stems[l]); continue; }
+          std::vector<float> v(kNumParams);
+          for (int i = 0; i < kNumParams; ++i) v[i] = norm(i, kParams[i].def);
+          for (auto& [k, val] : pf.params) { const int id = paramIndex(k.c_str()); if (id >= 0) v[id] = norm(id, (float)val); }
+          e.postLayerPatch(l, v.data(), kNumParams);
+        }
+        static float warm[2 * 96];
+        e.render(warm, 96);
+        for (int l = 0; l < 3; ++l)
+          for (int n = 0; n < counts[l]; ++n) {
+            accomp::LayerNote ln; ln.layer = (uint8_t)l; ln.note = (uint8_t)notes[l][n]; ln.velocity = 0.8f;
+            e.applyLayerNote(ln);
+          }
+      }
+      static float buf[2 * 96];
+      for (int i = 0; i < 500; ++i) e.render(buf, 96);
+      auto t0 = std::chrono::steady_clock::now();
+      for (int i = 0; i < 5000; ++i) e.render(buf, 96);  // 10 s
+      return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    };
+    const double base = run(false, true), full = run(true, true);
+    std::printf("accompaniment: synth 16 voices + samba-like drums, %.1f %% of one core; + three layers full (bass 2, chord 6, pad 6), %.1f %% of one core (layers add %.1f %%, budget 25 %%)\n",
+                100.0 * base / 10.0, 100.0 * full / 10.0, 100.0 * (full - base) / 10.0);
   }
   return 0;
 }

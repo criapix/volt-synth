@@ -1,6 +1,7 @@
 #include "engine.h"
 #include "drums/pattern.h"
 #include "drums/style.h"
+#include "accomp/accomp.h"
 #include "test.h"
 #include <atomic>
 #include <cmath>
@@ -201,6 +202,85 @@ TEST(alloc_arranger_styles_and_commands_never_touch_the_heap) {
     e.render(buf, 1 + (int)(rng.next() % 512));
     int32_t st[drums::kStateInts];
     e.drumState(st);
+  }
+  CHECK(g_allocs.load() == before);
+  e.render(buf, 512);
+  bool finite = true;
+  for (int i = 0; i < 1024; ++i) if (!std::isfinite(buf[i])) finite = false;
+  CHECK(finite);
+}
+
+TEST(alloc_layers_styles_with_tonal_tracks_and_accomp_commands_never_touch_the_heap) {
+  Engine e;
+  e.setSampleRate(48000.0f);
+  static float buf[2 * 512];
+  Rng rng;
+  // A rhythm whose three tonal tracks play in every part, encoded before counting.
+  auto s = std::make_unique<drums::Style>();
+  s->barSteps = 16;
+  s->serial = 5;
+  s->sevenths = true;
+  for (int p = 0; p < drums::kParts; ++p) {
+    drums::Pattern& pat = s->parts[p];
+    pat.length = 16; pat.stepsPerBeat = 4; pat.swing = 54; pat.trackCount = 4;
+    for (int t = 0; t < 4; ++t) {
+      pat.tracks[t].voice = (uint8_t)t; pat.tracks[t].length = 16;
+      for (int i = 0; i < 16; i += 2 + t) { pat.tracks[t].steps[i].on = 1; pat.tracks[t].steps[i].velocity = 100; }
+    }
+    s->has[p] = true;
+    for (int l = 0; l < drums::kLayers; ++l) {
+      drums::TonalTrack& tt = s->tonal[p][l];
+      tt.length = 16;
+      for (int i = 0; i < 16; ++i) {
+        drums::TonalStep& st = tt.steps[i];
+        st.kind = (uint8_t)(i % 4 == 0 ? drums::kTonNote : (i % 8 == 6 ? drums::kTonTie : drums::kTonRest));
+        st.velocity = 100;
+        st.degree = (uint8_t)(l == drums::kLayerBass ? 1 + (i / 4) : 0);
+      }
+    }
+  }
+  std::vector<int32_t> style(drums::styleInts(*s));
+  drums::encodeStyle(*s, style.data());
+  static float patch[kNumParams];
+  for (int i = 0; i < kNumParams; ++i) patch[i] = norm(i, kParams[i].def);
+  patch[kFxChorusOn] = patch[kFxDistOn] = patch[kFxReverbOn] = 1.0f;
+  for (int l = 0; l < drums::kLayers; ++l) e.postLayerPatch(l, patch, kNumParams);
+  e.postStyle(style.data(), (int)style.size(), false);
+  e.post({Event::AccompCmd, accomp::kAccMode, (float)accomp::kAuto});
+  e.post({Event::DrumPlay, 1, 0.0f});
+  e.post({Event::DrumBpm, 0, 200.0f});
+  for (int l = 0; l < drums::kLayers; ++l)
+    for (int n = 0; n < 8; ++n) { accomp::LayerNote ln; ln.layer = (uint8_t)l; ln.note = (uint8_t)(40 + 3 * n); e.applyLayerNote(ln); }
+  e.render(buf, 512); e.render(buf, 512); e.render(buf, 512);  // warm-up
+  long before = g_allocs.load();
+  for (int round = 0; round < 800; ++round) {
+    if (round % 9 == 0) {
+      const int cmd = (int)(rng.next() % accomp::kAccCommands), layer = (int)(rng.next() % drums::kLayers);
+      float value = rng.unipolar();
+      if (cmd == accomp::kAccMode) value = (float)(rng.next() % 3);
+      if (cmd == accomp::kAccSplit) value = (float)(30 + rng.next() % 50);
+      if (cmd == accomp::kAccKey) value = (float)((int)(rng.next() % 25) - 1);
+      if (cmd == accomp::kAccLayerOctave) value = (float)((int)(rng.next() % 3) - 1);
+      e.post({Event::AccompCmd, cmd | (layer << 8), value});
+    }
+    if (round % 40 == 3) {
+      for (int i = 0; i < kNumParams; ++i) patch[i] = rng.unipolar();
+      e.postLayerPatch((int)(rng.next() % drums::kLayers), patch, kNumParams);
+    }
+    if (round % 17 == 0) e.setLayerVoiceCap((int)(rng.next() % drums::kLayers), 1 + (int)(rng.next() % 6));
+    if (round % 11 == 0) {
+      accomp::LayerNote ln;
+      ln.kind = (uint8_t)(rng.next() % 4); ln.layer = (uint8_t)(rng.next() % drums::kLayers);
+      ln.note = (uint8_t)(30 + rng.next() % 60); ln.from = (uint8_t)(30 + rng.next() % 60);
+      e.applyLayerNote(ln);
+    }
+    if (round % 13 == 0) e.post({Event::NoteOn, 30 + (int)(rng.next() % 50), 0.8f});
+    if (round % 13 == 6) e.post({Event::NoteOff, 30 + (int)(rng.next() % 50), 0.0f});
+    if (round % 120 == 100) e.post({Event::AllNotesOff, 0, 0.0f});
+    if (round % 19 == 0) e.postStyle(style.data(), (int)style.size(), (rng.next() & 1) != 0);
+    e.render(buf, 1 + (int)(rng.next() % 512));
+    int32_t st[accomp::kAccStateInts];
+    e.accompState(st);
   }
   CHECK(g_allocs.load() == before);
   e.render(buf, 512);

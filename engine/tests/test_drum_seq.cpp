@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include "drums/pattern.h"
 #include "drums/sequencer.h"
@@ -451,4 +452,249 @@ TEST(seq_non_finite_bpm_is_ignored) {
   r.seq.start();
   r.until(12000);  // must return
   CHECK(r.got.size() >= 2);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Steps reported to the accompaniment (StepTick; acomp design 7.5)
+
+namespace {
+
+// A style whose 8 parts all have `len` steps and one kick on step 0. Every part's bass track carries a marker:
+// step 0 is a note whose degree is `marker` (1..9), so a tick says which part and which style it came from.
+std::unique_ptr<Style> tickStyle(int marker, int len = 16, bool partMarkers = false) {
+  auto s = std::make_unique<Style>();
+  s->barSteps = 16;
+  for (int p = 0; p < kParts; ++p) {
+    Pattern& pat = s->parts[p];
+    pat.length = (uint8_t)len; pat.trackCount = 1; pat.stepsPerBeat = 4; pat.swing = 50;
+    pat.tracks[0].voice = 0; pat.tracks[0].length = (uint8_t)len;
+    pat.tracks[0].steps[0].on = 1;
+    s->has[p] = true;
+    TonalTrack& b = s->tonal[p][kLayerBass];
+    b.length = (uint8_t)len;
+    b.steps[0].kind = kTonNote;
+    b.steps[0].degree = (uint8_t)(partMarkers ? p + 1 : marker);
+  }
+  return s;
+}
+
+struct TickGot {
+  int64_t at;
+  StepTick tk;
+  int bassDegree;  // tonal[bass].steps[0].degree read when the tick was handed out
+};
+
+struct TickRun {
+  Sequencer seq;
+  int64_t pos = 0;
+  std::vector<TickGot> got;
+  bool rangeOk = true, orderOk = true, tonalOk = true;
+  TickRun(float bpm = 120.0f) { seq.setSampleRate(kSr); seq.setBpm(bpm); seq.setSeed(7); }
+  void step(int n = 16) {
+    SeqHit h[Sequencer::kMaxHits];
+    seq.advance(n, h, Sequencer::kMaxHits);
+    StepTick tk[Sequencer::kMaxTicks];
+    const int c = seq.ticks(tk, Sequencer::kMaxTicks);
+    int prev = -1;
+    for (int i = 0; i < c; ++i) {
+      if (tk[i].offset < 0 || tk[i].offset >= n) rangeOk = false;
+      if (tk[i].offset < prev) orderOk = false;
+      prev = tk[i].offset;
+      if (!tk[i].tonal) tonalOk = false;
+      got.push_back({pos + tk[i].offset, tk[i], tk[i].tonal ? tk[i].tonal[kLayerBass].steps[0].degree : -1});
+    }
+    pos += n;
+  }
+  void until(int64_t samples) { while (pos < samples) step(); }
+};
+
+}  // namespace
+
+TEST(seq_tick_one_per_step_at_the_exact_sample) {
+  for (float bpm : {60.0f, 120.0f, 240.0f, 137.0f}) {
+    TickRun r(bpm);
+    r.seq.setStyle(*tickStyle(3));
+    r.seq.start();
+    const double sps = r.seq.samplesPerStep();
+    r.until(rnd(40 * sps) + 100);
+    CHECK(r.got.size() >= 40);
+    for (int k = 0; k < 40 && k < (int)r.got.size(); ++k) {
+      const StepTick& t = r.got[k].tk;
+      CHECK(r.got[k].at == rnd(k * sps));
+      CHECK(t.part == kPartA && t.step == k % 16 && t.run == k);
+      CHECK(t.stepsPerBeat == 4 && t.barSteps == 16 && t.changeMask == 0 && !t.sevenths);
+      CHECK(r.got[k].bassDegree == 3);
+    }
+    CHECK(r.got.size() <= 42);
+    CHECK(r.rangeOk && r.orderOk && r.tonalOk);
+  }
+}
+
+TEST(seq_tick_carries_the_style_fields) {
+  TickRun r;
+  auto s = tickStyle(2);
+  s->changeMask = 0b0101;
+  s->sevenths = true;
+  s->barSteps = 12;
+  for (int p = 0; p < kParts; ++p) s->parts[p].stepsPerBeat = 3;
+  r.seq.setStyle(*s);
+  r.seq.start();
+  r.until(30000);
+  CHECK(r.got.size() > 3);
+  for (const TickGot& g : r.got) {
+    CHECK(g.tk.changeMask == 0b0101 && g.tk.sevenths && g.tk.barSteps == 12 && g.tk.stepsPerBeat == 3);
+  }
+  // 3 steps per beat: 120 BPM -> 8000 samples a step
+  CHECK(r.got.size() > 2 && r.got[2].at == 16000);
+}
+
+TEST(seq_tick_swing_moves_the_odd_ticks_only) {
+  TickRun r;
+  auto s = tickStyle(1);
+  for (int p = 0; p < kParts; ++p) s->parts[p].swing = 66;
+  r.seq.setStyle(*s);
+  r.seq.start();
+  const double sps = r.seq.samplesPerStep();
+  r.until(rnd(10 * sps));
+  CHECK(r.got.size() >= 9);
+  for (int k = 0; k < 9 && k < (int)r.got.size(); ++k) {
+    const double expect = (k & 1) ? sps * (k + 0.32) : sps * k;
+    CHECK(r.got[k].at == rnd(expect));
+  }
+  CHECK(r.rangeOk && r.orderOk);
+}
+
+TEST(seq_tick_ignores_mute_solo_micro_and_probability) {
+  TickRun r;
+  auto s = tickStyle(1);
+  for (int p = 0; p < kParts; ++p) {
+    s->parts[p].tracks[0].mute = 1;
+    s->parts[p].tracks[0].steps[0].micro = 40;
+    s->parts[p].tracks[0].steps[0].probability = 0;
+  }
+  r.seq.setStyle(*s);
+  r.seq.start();
+  const double sps = r.seq.samplesPerStep();
+  r.until(rnd(16 * sps));
+  CHECK(r.got.size() >= 16);
+  for (int k = 0; k < 16 && k < (int)r.got.size(); ++k) CHECK(r.got[k].at == rnd(k * sps));
+}
+
+TEST(seq_tick_fills_and_final_report_their_part) {
+  TickRun r;
+  r.seq.setStyle(*tickStyle(1, 16, true));
+  r.seq.arranger().command(kCmdIntro, false);  // arm the intro
+  r.seq.start();
+  const double bar = 16 * r.seq.samplesPerStep();
+  auto runTo = [&](double t) { r.until(rnd(t)); };
+  const double sps = r.seq.samplesPerStep();
+  runTo(3.0 * bar - 1.5 * sps);           // intro, 2 bars of A; commands go in just before the bar line they are meant for
+  r.seq.arranger().command(kCmdB, true);  // the fill A->B, then B
+  runTo(7.0 * bar - 1.5 * sps);
+  r.seq.arranger().command(kCmdFinal, true);
+  for (int i = 0; i < 6 * 3000 && r.seq.playing(); ++i) r.step();
+
+  std::vector<int> order;  // part of each tick, run-length compressed
+  int count[kParts] = {};
+  for (const TickGot& g : r.got) {
+    CHECK(g.bassDegree == g.tk.part + 1);  // the tonal tracks are the part's own
+    if (order.empty() || order.back() != g.tk.part) order.push_back(g.tk.part);
+    ++count[g.tk.part];
+  }
+  CHECK(order.size() >= 5);
+  if (order.size() >= 5) {
+    CHECK(order[0] == kPartIntro && order[1] == kPartA && order[2] == kPartFillAB && order[3] == kPartB);
+    CHECK(order.back() == kPartFinal);
+  }
+  CHECK(count[kPartIntro] == 16 && count[kPartFillAB] == 16 && count[kPartFinal] == 16);
+  // a part's ticks start at step 0 / run 0
+  for (size_t i = 0; i < r.got.size(); ++i)
+    if (i == 0 || r.got[i].tk.part != r.got[i - 1].tk.part) CHECK(r.got[i].tk.step == 0 && r.got[i].tk.run == 0);
+  CHECK(!r.seq.playing());
+}
+
+TEST(seq_tick_a_bar_end_style_switch_ticks_the_new_style) {
+  TickRun r;
+  r.seq.setStyle(*tickStyle(1));
+  r.seq.start();
+  const double sps = r.seq.samplesPerStep();
+  r.until(rnd(5 * sps) + 10);  // mid bar
+  r.seq.queueStyle(*tickStyle(2));
+  r.until(rnd(40 * sps));
+  int firstNew = -1;
+  for (int i = 0; i < (int)r.got.size(); ++i) {
+    if (r.got[i].bassDegree == 2) { firstNew = i; break; }
+  }
+  CHECK(firstNew >= 0);
+  if (firstNew >= 0) {
+    CHECK(r.got[firstNew].tk.step == 0);
+    CHECK(r.got[firstNew].at == rnd(16 * sps));  // the next bar line
+    for (int i = 0; i < (int)r.got.size(); ++i) CHECK(r.got[i].bassDegree == (i < firstNew ? 1 : 2));
+  }
+}
+
+TEST(seq_tick_pointers_survive_queue_style_and_the_swap) {
+  TickRun r;
+  r.seq.setStyle(*tickStyle(1));
+  r.seq.start();
+  const double sps = r.seq.samplesPerStep();
+  r.until(rnd(3 * sps) + 10);
+  CHECK(!r.got.empty());
+  const StepTick held = r.got.back().tk;  // a tick of the playing style
+  CHECK(held.tonal && held.tonal[kLayerBass].steps[0].degree == 1);
+  // overwrite the pending slot over and over, then cross the bar line where the swap happens
+  r.seq.queueStyle(*tickStyle(5));
+  r.seq.queueStyle(*tickStyle(6));
+  r.seq.queueStyle(*tickStyle(7));
+  CHECK(held.tonal[kLayerBass].steps[0].degree == 1);
+  r.until(rnd(20 * sps));
+  CHECK(held.tonal[kLayerBass].steps[0].degree == 1);  // still the old content: a snapshot, not the live style
+  bool sawNew = false;
+  for (const TickGot& g : r.got) if (g.bassDegree == 7) sawNew = true;
+  CHECK(sawNew);
+  // setStyle (an edit in place) does not disturb a tick already handed out either
+  const StepTick later = r.got.back().tk;
+  const int d = later.tonal[kLayerBass].steps[0].degree;
+  r.seq.setStyle(*tickStyle(9));
+  CHECK(later.tonal[kLayerBass].steps[0].degree == d);
+}
+
+TEST(seq_tick_legacy_pattern_mode_ticks_with_silent_tonal_tracks) {
+  TickRun r;
+  Pattern p = makePattern(1, 8);
+  allOn(p, 0);
+  r.seq.setPattern(p);
+  r.seq.start();
+  const double sps = r.seq.samplesPerStep();
+  r.until(rnd(20 * sps));
+  CHECK(r.got.size() >= 20);
+  for (int k = 0; k < 20 && k < (int)r.got.size(); ++k) {
+    const StepTick& t = r.got[k].tk;
+    CHECK(t.part == kPartA && t.step == k % 8 && t.run == k && t.barSteps == 8 && t.tonal);
+    for (int l = 0; l < kLayers; ++l) CHECK(t.tonal[l].length == 0);
+  }
+  // a style with tonal tracks, then a legacy pattern on top of it: the tonal tracks are gone
+  TickRun q;
+  q.seq.setStyle(*tickStyle(4));
+  q.seq.setPattern(p);
+  q.seq.start();
+  q.until(5000);
+  CHECK(!q.got.empty() && q.got[0].tk.tonal[kLayerBass].length == 0);
+}
+
+TEST(seq_tick_none_when_stopped_and_a_tempo_change_moves_pending_ticks) {
+  TickRun r;
+  r.seq.setStyle(*tickStyle(1));
+  r.until(5000);
+  CHECK(r.got.empty());
+  r.seq.start();
+  r.until(1000);
+  r.seq.setBpm(240.0f);  // the current step stretches/shrinks; ticks keep coming in order
+  r.until(40000);
+  CHECK(r.got.size() >= 10);
+  CHECK(r.orderOk && r.rangeOk);
+  r.seq.stop();
+  const size_t n = r.got.size();
+  r.until(r.pos + 20000);
+  CHECK(r.got.size() == n);
 }

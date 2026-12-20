@@ -399,3 +399,134 @@ TEST(drum_machine_engine_peak_measures_the_synth_and_drum_peak_the_drums) {
   r.play(0.2f);
   CHECK(r.e.peak() > 0.01f);
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// DrumMachine::ticks (acomp design 7.5)
+
+namespace {
+
+std::vector<int32_t> tonalStyleInts(int marker, int len = 16) {
+  Style s;
+  s.barSteps = 16;
+  s.serial = 3;
+  s.changeMask = 0b0101;
+  s.sevenths = true;
+  for (int p = 0; p < kParts; ++p) {
+    Pattern& pat = s.parts[p];
+    pat.length = (uint8_t)len; pat.trackCount = 1; pat.tracks[0].voice = kTrKick; pat.tracks[0].length = (uint8_t)len;
+    pat.tracks[0].steps[0].on = 1;
+    s.has[p] = true;
+    TonalTrack& b = s.tonal[p][kLayerBass];
+    b.length = (uint8_t)len;
+    b.steps[0].kind = kTonNote;
+    b.steps[0].degree = (uint8_t)marker;
+  }
+  std::vector<int32_t> v(styleInts(s));
+  encodeStyle(s, v.data());
+  return v;
+}
+
+}  // namespace
+
+TEST(drum_ticks_one_per_step_with_offsets_and_a_valid_pointer) {
+  DrumMachine dm;
+  dm.setSampleRate(48000.0f);
+  dm.setBpm(120.0f);
+  const std::vector<int32_t> v = tonalStyleInts(4);
+  CHECK(dm.postStyle(v.data(), (int)v.size(), false));
+  dm.setPlaying(true);
+  float l[128], r[128];
+  int64_t pos = 0;
+  int total = 0;
+  bool ok = true;
+  for (int i = 0; i < 400; ++i) {  // 400 blocks of 16 = 6400 samples: steps 0 and 1 (6000)
+    dm.render(l, r, 16);
+    StepTick tk[DrumMachine::kMaxTicks];
+    const int c = dm.ticks(tk, DrumMachine::kMaxTicks);
+    for (int k = 0; k < c; ++k) {
+      if (tk[k].offset < 0 || tk[k].offset >= 16) ok = false;
+      const int64_t at = pos + tk[k].offset;
+      if (at != 6000LL * total) ok = false;
+      if (tk[k].step != total || tk[k].part != kPartA || !tk[k].tonal || tk[k].tonal[kLayerBass].steps[0].degree != 4) ok = false;
+      if (tk[k].changeMask != 5 || !tk[k].sevenths || tk[k].barSteps != 16) ok = false;
+      ++total;
+    }
+    pos += 16;
+  }
+  CHECK(ok);
+  CHECK(total == 2);
+}
+
+TEST(drum_ticks_belong_to_the_last_render_only) {
+  DrumMachine dm;
+  dm.setSampleRate(48000.0f);
+  dm.setBpm(120.0f);
+  const std::vector<int32_t> v = tonalStyleInts(2);
+  dm.postStyle(v.data(), (int)v.size(), false);
+  dm.setPlaying(true);
+  float l[64], r[64];
+  StepTick tk[DrumMachine::kMaxTicks];
+  CHECK(dm.ticks(tk, 8) == 1 - 1);  // nothing rendered yet
+  dm.render(l, r, 16);
+  CHECK(dm.ticks(tk, 8) == 1);      // step 0 at offset 0
+  CHECK(dm.ticks(tk, 0) == 0);      // max honoured
+  CHECK(dm.ticks(tk, 8) == 1);      // reading does not consume
+  dm.render(l, r, 16);
+  CHECK(dm.ticks(tk, 8) == 0);      // the next render starts a new list
+  dm.setPlaying(false);
+  dm.render(l, r, 16);
+  CHECK(dm.ticks(tk, 8) == 0);
+}
+
+TEST(drum_ticks_offsets_add_up_across_the_chunks_of_one_render) {
+  DrumMachine dm;
+  dm.setSampleRate(48000.0f);
+  dm.setBpm(120.0f);
+  const std::vector<int32_t> v = tonalStyleInts(1);
+  dm.postStyle(v.data(), (int)v.size(), false);
+  dm.setPlaying(true);
+  std::vector<float> l(256), r(256);
+  StepTick tk[DrumMachine::kMaxTicks];
+  int64_t pos = 0;
+  bool found = false;
+  for (int i = 0; i < 80; ++i) {
+    dm.render(l.data(), r.data(), 128);  // two chunks of 64 each
+    const int c = dm.ticks(tk, 8);
+    for (int k = 0; k < c; ++k) {
+      CHECK(tk[k].offset >= 0 && tk[k].offset < 128);
+      if (pos + tk[k].offset == 6000) { found = true; CHECK(tk[k].offset == 6000 - 5888); }
+    }
+    pos += 128;
+  }
+  CHECK(found);
+}
+
+TEST(drum_ticks_follow_a_rhythm_switch_at_the_bar_line) {
+  DrumMachine dm;
+  dm.setSampleRate(48000.0f);
+  dm.setBpm(240.0f);  // 3000 samples a step, a bar is 48000
+  const std::vector<int32_t> a = tonalStyleInts(1), b = tonalStyleInts(2);
+  dm.postStyle(a.data(), (int)a.size(), false);
+  dm.setPlaying(true);
+  float l[16], r[16];
+  StepTick tk[DrumMachine::kMaxTicks];
+  int degreeBefore = 0, degreeAfter = 0;
+  int64_t pos = 0, firstNew = -1;
+  for (int i = 0; i < 6000 && pos < 110000; ++i) {
+    if (pos == 20000 || pos == 20000 - 20000 % 16) {
+      static bool posted = false;
+      if (!posted) { dm.postStyle(b.data(), (int)b.size(), true); posted = true; }
+    }
+    dm.render(l, r, 16);
+    const int c = dm.ticks(tk, 8);
+    for (int k = 0; k < c; ++k) {
+      const int d = tk[k].tonal[kLayerBass].steps[0].degree;
+      if (d == 2 && firstNew < 0) { firstNew = pos + tk[k].offset; CHECK(tk[k].step == 0); }
+      if (firstNew < 0) { if (d == 1) ++degreeBefore; } else if (d == 2) ++degreeAfter;
+    }
+    pos += 16;
+  }
+  CHECK(firstNew == 48000);
+  CHECK(degreeBefore == 16);
+  CHECK(degreeAfter >= 16);
+}

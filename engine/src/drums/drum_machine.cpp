@@ -62,6 +62,11 @@ struct DrumMachine::Impl {
   float dryL[kMaxChunk], dryR[kMaxChunk], send[kMaxChunk];
   float peakEnv = 0.0f;
 
+  // The steps that started in the last render() (acomp design 7.5); `tonal` points into the sequencer's snapshot ring.
+  StepTick tickBuf[kMaxTicks];
+  int tickN = 0;
+  int tickBase = 0;  // sample offset of the chunk being rendered inside the render() span
+
   std::atomic<int32_t> state[kStateInts];
   std::atomic<float> scope[kScopeSamples];
   int scopeTrack = 0;
@@ -184,6 +189,15 @@ struct DrumMachine::Impl {
     for (int v = 0; v < kTracks; ++v)
       if (pad[v] > 0.0f) { hits[nh++] = {v, 0, pad[v], false, padArtic[v]}; pad[v] = 0.0f; }
     const int ns = seq.advance(n, seqHits, Sequencer::kMaxHits);
+    {
+      StepTick tk[Sequencer::kMaxTicks];
+      const int nt = seq.ticks(tk, Sequencer::kMaxTicks);
+      for (int i = 0; i < nt && tickN < kMaxTicks; ++i) {
+        tickBuf[tickN] = tk[i];
+        tickBuf[tickN].offset += tickBase;
+        ++tickN;
+      }
+    }
     for (int i = 0; i < ns; ++i) {
       int v = seqHits[i].voice;
       v = v < 0 ? 0 : (v >= kTracks ? kTracks - 1 : v);
@@ -389,12 +403,15 @@ void DrumMachine::setScopeTrack(int track) {
 
 void DrumMachine::render(float* l, float* r, int n) {
   float pk = 0.0f;
+  impl_->tickN = 0;
+  impl_->tickBase = 0;
   const float rel = std::exp(-(float)(n > 0 ? n : 0) / (0.05f * impl_->sr));  // peak hold release, ~50 ms
   while (n > 0) {
     const int m = n < kMaxChunk ? n : kMaxChunk;
     const float p = impl_->renderChunk(l, r, m);
     if (p > pk) pk = p;
     l += m; r += m; n -= m;
+    impl_->tickBase += m;
   }
   impl_->peakEnv = pk > impl_->peakEnv * rel ? pk : impl_->peakEnv * rel;
   if (impl_->peakEnv < 1e-9f) impl_->peakEnv = 0.0f;
@@ -427,7 +444,10 @@ int DrumMachine::scope(float* out, int n) const {
 float DrumMachine::value(int id) const { return impl_->value[id]; }
 Sequencer& DrumMachine::sequencer() { return impl_->seq; }
 
-// Spine stub (front E-STY): the sequencer does not report steps yet.
-int DrumMachine::ticks(StepTick*, int) const { return 0; }
+int DrumMachine::ticks(StepTick* out, int max) const {
+  const int c = max < impl_->tickN ? max : impl_->tickN;
+  for (int i = 0; i < c; ++i) out[i] = impl_->tickBuf[i];
+  return c < 0 ? 0 : c;
+}
 
 }  // namespace volt::drums

@@ -82,7 +82,10 @@ oboe::DataCallbackResult Audio::onAudioReady(oboe::AudioStream* stream, void* da
   const float load = 0.95f * load_.load(std::memory_order_relaxed) + 0.05f * used;
   load_.store(load, std::memory_order_relaxed);
   auto x = stream->getXRunCount();
+  governor_.setLayersActive(engine_.layersActive());
   const int governed = governor_.update(load, x ? x.value() : 0, (float)period);
+  engine_.setLayerVoiceCap(volt::drums::kLayerPad, governor_.padCap());  // the layers give way before the synth
+  engine_.setLayerVoiceCap(volt::drums::kLayerChord, governor_.chordCap());
   const int cap = maxVoices_.load(std::memory_order_relaxed);
   engine_.setVoiceLimit(governed < cap ? governed : cap);
   return oboe::DataCallbackResult::Continue;

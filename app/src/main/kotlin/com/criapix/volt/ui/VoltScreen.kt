@@ -204,10 +204,11 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
           if (view == 2) {
-            BateriaScreen(io.drums, io.haptics::tick)
+            BateriaScreen(io.drums, io.haptics::tick, io.accomp)
           } else if (view == 0) {
             PalcoScreen(
               state, io.drums, macros, fm, base, { base = it }, sustain, { sustain = it; state.sustain(it) }, io.haptics::tick,
+              accomp = io.accomp,
             )
           } else {
             PainelScreen(state, fm, family, { family = it }, operator, { operator = it }, flash, io.haptics::tick)

@@ -24,20 +24,35 @@ class LoadGovernor {
     high_ = load > kHigh ? high_ + dt : 0.0f;
     low_ = load < kLow ? low_ + dt : 0.0f;
     const bool overloaded = high_ >= kHighTime || (newXrun && load > kXrunLoad);
-    if (overloaded && limit_ > kMin && sinceDrop_ >= kHold) {
+    if (overloaded && sinceDrop_ >= kHold && (layersActive_ ? shed_ < kShedMax : false)) {
+      ++shed_;  // the accompaniment layers give way first (acomp design 7.7): pad 6 -> 3, then chord 6 -> 4
+      sinceDrop_ = 0.0f; high_ = 0.0f; low_ = 0.0f;
+    } else if (overloaded && limit_ > kMin && sinceDrop_ >= kHold) {
       limit_ -= kStep;
       sinceDrop_ = 0.0f; high_ = 0.0f; low_ = 0.0f;
     } else if (low_ >= kLowTime && limit_ < kMaxVoices) {
-      limit_ += kStep;
+      limit_ += kStep;  // the main synth recovers first
+      low_ = 0.0f;
+    } else if (low_ >= kLowTime && shed_ > 0) {
+      --shed_;
       low_ = 0.0f;
     }
     return limit_;
   }
 
+  // Whether any accompaniment layer is sounding: only then do drops shed layer voices before the synth's.
+  void setLayersActive(bool on) { layersActive_ = on; }
+
   int limit() const { return limit_; }
+  // Voice caps for the layers (Engine::setLayerVoiceCap).
+  int padCap() const { return shed_ >= 1 ? 3 : 6; }
+  int chordCap() const { return shed_ >= 2 ? 4 : 6; }
 
  private:
+  static constexpr int kShedMax = 2;
   int limit_ = kMaxVoices;
+  int shed_ = 0;  // 0 none, 1 pad shed, 2 pad and chord shed
+  bool layersActive_ = false;
   int32_t lastXruns_ = -1;
   float sinceDrop_ = 1e9f, high_ = 0.0f, low_ = 0.0f;
 };

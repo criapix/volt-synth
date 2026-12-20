@@ -120,8 +120,10 @@ class RitmoLibrary(factory: RitmoSource, private val userDir: File, private val 
   private fun fileOf(id: String) = File(userDir, id.removePrefix(USER) + ".json")
 }
 
-/** Pads the parts and perc lists of a rhythm read from disk to their full sizes. */
+/** Pads the parts, perc, tonal tracks and preset lists of a rhythm read from disk to their full sizes (old files lack the tonal fields). */
 internal fun Ritmo.normalized(): Ritmo = copy(
   perc = List(6) { perc.getOrNull(it) },
   parts = List(Parts.COUNT) { parts.getOrNull(it)?.clamped() },
+  harmony = List(Parts.COUNT) { harmony.getOrNull(it) },
+  presets = List(3) { presets.getOrNull(it) },
 )

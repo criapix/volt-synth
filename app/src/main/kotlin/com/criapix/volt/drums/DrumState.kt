@@ -131,6 +131,7 @@ class DrumState(
   private val _kit = MutableStateFlow<DrumKitRef?>(null)
   private val _kitDirty = MutableStateFlow(false)
   private val _pattern = MutableStateFlow(DefaultBank.patterns()[0])
+  private val _harmony = MutableStateFlow(Harmony())
   private val _bpm = MutableStateFlow(DEFAULT_BPM)
   private val _playing = MutableStateFlow(false)
   private val _rec = MutableStateFlow(false)
@@ -360,8 +361,9 @@ class DrumState(
 
   /**
    * Called after a rhythm is loaded (acomp design 9): [chosen] is true when the user picked it (or the first start
-   * loaded the default), false when a session restore brought it back. The accompaniment applies the rhythm's
-   * suggested layer presets on a choice unless its timbre lock is closed.
+   * loaded the default), false when a session restore brought it back (a restored session also calls it, so the
+   * accompaniment can fill layers that have no sound yet). The accompaniment applies the rhythm's suggested layer
+   * presets on a choice unless its timbre lock is closed.
    */
   var onRitmoLoaded: ((r: Ritmo, chosen: Boolean) -> Unit)? = null
 
@@ -444,6 +446,76 @@ class DrumState(
   private fun syncPattern() {
     val r = _ritmo.value ?: return
     _pattern.value = patternOf(r, _editPart.value)
+    _harmony.value = shownHarmony(r, _editPart.value)
+  }
+
+  // ---- harmony: the HARMONIA grid edits the tonal tracks (BAI, ACO, PAD) of the edit part ----
+
+  /**
+   * The tonal tracks of the edit part, for the HARMONIA grid: bass, chord and pad ([com.criapix.volt.accomp.Layers]
+   * order). A layer with no track yet shows an empty one whose length is the part's length, so every row can be drawn
+   * and edited like a drum track.
+   */
+  val harmony: StateFlow<Harmony> = _harmony
+
+  /**
+   * Sets one step of a tonal track of the edit part. [layer] is 0 bass, 1 chord, 2 pad; [step] is 0..63; the values of
+   * [s] are clamped (kind 0..5, velocity 1..127, degree 0..9). A layer with no track starts one of the part's length.
+   * Like the drum edits it is copy-on-edit for a factory rhythm, and goes to the engine at once (or at the bar line
+   * while a rhythm switch is queued).
+   */
+  fun setTonalStep(layer: Int, step: Int, s: TStep) {
+    if (step !in 0 until Pattern.MAX_STEPS) return
+    val c = TStep(s.kind.coerceIn(TStep.REST, TStep.APPROACH_DOWN), s.velocity.coerceIn(1, 127), s.degree.coerceIn(0, 9))
+    editTonal(layer) { t -> t.copy(steps = t.steps.mapIndexed { i, old -> if (i == step) c else old }) }
+  }
+
+  /**
+   * A tap on a cell of the HARMONIA grid: moves the step to the next symbol of [TonalSymbols.CYCLE] for [layer]
+   * (BAI `. 1 3 5 7 8 ^ -`, ACO `. x X -`, PAD `. w x -`); a symbol outside the cycle becomes a rest.
+   */
+  fun cycleTonalStep(layer: Int, step: Int) {
+    if (layer !in 0 until 3 || step !in 0 until Pattern.MAX_STEPS) return
+    val cur = _harmony.value.layer(layer).steps.getOrNull(step) ?: TStep()
+    setTonalStep(layer, step, TonalSymbols.next(layer, cur))
+  }
+
+  /** Sets the length of a tonal track of the edit part, 1..64 (it wraps like a drum track; steps beyond it are kept). */
+  fun setTonalLength(layer: Int, length: Int) = editTonal(layer) { it.copy(length = length.coerceIn(1, Pattern.MAX_STEPS)) }
+
+  /** Empties a tonal track of the edit part: the layer is silent there until a step is set again. */
+  fun clearTonal(layer: Int) {
+    if (layer !in 0 until 3) return
+    editHarmony { h -> h.withLayer(layer, TonalTrack()) }
+  }
+
+  private fun editTonal(layer: Int, fn: (TonalTrack) -> TonalTrack) {
+    if (layer !in 0 until 3) return
+    editHarmony { h ->
+      val t = h.layer(layer).let { if (it.length > 0) it else it.copy(length = _pattern.value.length.coerceIn(1, Pattern.MAX_STEPS)) }
+      val next = fn(t)
+      val shown = _harmony.value.layer(layer)
+      if (next == shown) h else h.withLayer(layer, next)
+    }
+  }
+
+  private fun editHarmony(fn: (Harmony) -> Harmony) {
+    if (saved != null) return  // a preview is playing: the loaded rhythm is not what is heard
+    val r = _ritmo.value ?: return
+    val part = _editPart.value
+    val stored = r.harmony.getOrNull(part)
+    val next = fn(stored ?: Harmony())
+    // A part with no track at all is stored as null, like a part the text notation gave no tonal line.
+    val store = next.takeIf { h -> h.layers.any { it.length > 0 } }
+    if (store == stored) return
+    commit(r.withHarmony(part, store))
+  }
+
+  private fun shownHarmony(r: Ritmo, part: Int): Harmony {
+    val h = r.harmony.getOrNull(part) ?: Harmony()
+    val len = (r.parts.getOrNull(part)?.length ?: r.barSteps).coerceIn(1, Pattern.MAX_STEPS)
+    fun shown(t: TonalTrack) = if (t.length > 0) t else t.copy(length = len)
+    return Harmony(shown(h.bass), shown(h.chord), shown(h.pad))
   }
 
   private fun edit(fn: (Pattern) -> Pattern) = editIn(_editPart.value, fn)
@@ -638,14 +710,22 @@ class DrumState(
     _follow.value = s.follow
     val sr = s.ritmo
     if (sr != null) {
-      val r = sr.normalized()
       val ref = s.ritmoId?.let { ritmoLibrary.ref(it) }
+      // A 1.3.0 session of a factory rhythm predates the accompaniment: take the harmony from the shipped file.
+      val r = sr.normalized().let { r0 ->
+        if (ref == null || ref.isUser || (0 until Parts.COUNT).any { r0.harmonyOf(it) != null }) r0
+        else try {
+          val f = ritmoLibrary.read(ref.id)
+          r0.copy(harmony = f.harmony, presets = f.presets, changeBeats = f.changeBeats, sevenths = f.sevenths)
+        } catch (e: Exception) { r0 }
+      }
       _ritmo.value = r
       _ritmoRef.value = ref
       ritmoDirty = ref?.isUser == true  // the session may hold edits the file lacks
       _editPart.value = s.editPart.coerceIn(0, Parts.COUNT - 1)
       syncPattern()
       sendStyle(atBarEnd = false)
+      onRitmoLoaded?.invoke(r, false)
     } else {
       // A 1.2.0 session: the kit and BPM stand; the selected pattern becomes a rhythm when it was the user's.
       val migrated = if (!s.migrated && s.bank.isNotEmpty()) migrate(s) else emptyMap()

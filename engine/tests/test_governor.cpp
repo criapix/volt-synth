@@ -51,3 +51,34 @@ TEST(governor_raises_the_limit_after_ten_quiet_seconds) {
   CHECK(feed(g, 0.3f, 9.0f) == 12);
   CHECK(feed(g, 0.3f, 1.5f) == 16);
 }
+
+TEST(governor_sheds_the_pad_then_the_chord_layer_before_the_synth) {
+  LoadGovernor g;
+  g.setLayersActive(true);
+  CHECK(g.padCap() == 6 && g.chordCap() == 6);
+  CHECK(feed(g, 0.9f, 0.3f) == 16);  // first drop: the pad gives way, the synth keeps 16
+  CHECK(g.padCap() == 3 && g.chordCap() == 6);
+  CHECK(feed(g, 0.9f, 2.3f) == 16);  // second: the chord layer
+  CHECK(g.padCap() == 3 && g.chordCap() == 4);
+  CHECK(feed(g, 0.9f, 2.3f) == 12);  // only then the main synth
+  CHECK(g.padCap() == 3 && g.chordCap() == 4);
+}
+
+TEST(governor_restores_the_synth_first_then_the_layers) {
+  LoadGovernor g;
+  g.setLayersActive(true);
+  feed(g, 0.9f, 0.3f); feed(g, 0.9f, 2.3f); feed(g, 0.9f, 2.3f);
+  CHECK(g.limit() == 12);
+  CHECK(feed(g, 0.3f, 10.5f) == 16);
+  CHECK(g.padCap() == 3 && g.chordCap() == 4);
+  feed(g, 0.3f, 10.5f);
+  CHECK(g.chordCap() == 6 && g.padCap() == 3);
+  feed(g, 0.3f, 10.5f);
+  CHECK(g.padCap() == 6);
+}
+
+TEST(governor_leaves_the_layers_alone_when_none_is_sounding) {
+  LoadGovernor g;
+  CHECK(feed(g, 0.9f, 0.3f) == 12);  // layers inactive: the synth drops at once, as always
+  CHECK(g.padCap() == 6 && g.chordCap() == 6);
+}

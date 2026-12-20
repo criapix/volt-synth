@@ -55,6 +55,17 @@ class Sequencer {
   // The run ends by itself (playing() turns false) when the arranger finishes the ending.
   int advance(int n, SeqHit* out, int maxOut);
 
+  // The steps that started inside the last advance() span, in time order (acomp design 7.5): one per scheduled
+  // step, at its nominal start plus swing (no micro-timing, no ratchets), mute/solo ignored. Copies at most `max`
+  // and returns the count (never more than kMaxTicks). Legacy single-pattern mode ticks too, with silent tonal tracks.
+  // POINTER VALIDITY: `tonal` does not point into the live Style. Each scheduled step takes a snapshot of its part's
+  // 3 tonal tracks into a ring of kSnaps slots, so the pointer survives queueStyle()/setStyle() overwrites and style
+  // swaps. A slot is reused after kSnaps further steps were scheduled (a render() span holds at most a few), so a
+  // pointer is valid at least until the next render(). The snapshot is taken when the step is scheduled (under a
+  // step of look-ahead), so an edit lands one step late at most.
+  static constexpr int kMaxTicks = 8;
+  int ticks(StepTick* out, int max) const;
+
   // What SOUNDS now (the look-ahead schedules a step before it starts): part -1 when stopped.
   int part() const;           // Part now playing
   int globalStep() const;     // step inside that part, -1 when stopped
@@ -80,6 +91,12 @@ class Sequencer {
   };
   static constexpr int kQueue = 640;  // worst case: 16 tracks x (4 ratchets + flam) = 80 hits a step, a few steps of look-ahead
   static constexpr int kRecs = 16;
+  static constexpr int kTickQueue = 16;  // scheduled ticks not yet reached (look-ahead is under two steps)
+  static constexpr int kSnaps = 32;      // tonal snapshot ring
+  struct QTick {
+    double t;
+    StepTick tk;
+  };
 
   void retime(double ratio);  // scale future (and current-step) times around now by `ratio`
   void scheduleStep(double nominalStart);
@@ -110,6 +127,12 @@ class Sequencer {
   int qn_ = 0;
   StepRec recs_[kRecs];  // scheduled steps not yet reached by the clock (a FIFO ring)
   int recHead_ = 0, recCount_ = 0;
+  QTick tq_[kTickQueue];  // sorted by time, descending (the earliest at the back)
+  int tqn_ = 0;
+  StepTick emitted_[kMaxTicks];  // the ticks of the last advance()
+  int emittedN_ = 0;
+  TonalTrack snaps_[kSnaps][kLayers];
+  int snapNext_ = 0;
 };
 
 }  // namespace volt::drums

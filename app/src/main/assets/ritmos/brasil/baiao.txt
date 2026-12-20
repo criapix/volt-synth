@@ -11,18 +11,25 @@ P1 = zabumba
 P2 = triangulo
 P3 = caxixi
 P4 = pandeiro
+BAIXO  = 011-baixo-redondo
+ACORDE = 073-orgao
+PAD    = 109-orgao-de-tubos
 
 [INTRO]
 BUM  ................|X...X...X...X...
 P1   ................|X..tX.t.X..tX.t.
 P2   x.xmx.xmx.xmx.xm|x.xmx.xmx.xmx.xm
 P3   ................|xmxmxmxmxmxmxmxm
+BAI  1.......5.......|1..5..8.1..5..8.
+ACO  ................|x..x..x.x..x..x.
 
 [A]
 BUM  X...X...X...X...
 P1   X..tX.t.X..tX.t.
 P2   x.xmx.xmx.xmx.xm
 P3   xmxmxmxmxmxmxmxm
+BAI  1..5..8.1..5..8.
+ACO  x..x..x.x..x..x.
 
 [B]
 BUM  X...X...X...X...
@@ -31,18 +38,24 @@ P1   X..tX.txX..tX.tx
 P2   x.xmxmxmx.xmxmxm
 P3   xmxmxmxmxmxmxmxm
 P4   x.smxsmsx.smxsms
+BAI  1..5..8.1..5.58.
+ACO  X..x..x.X..x..x.
 
 [AA]
 BUM  X...X...........
 P1   X..tX.t.X..tX.tt
 P2   x.xmx.xmxxmxxxmx
 P3   xmxmxmxmxmxmxmxm
+BAI  1..5..8.1..5..8.
+ACO  x..x..x.........
 
 [AB]
 BUM  X...X...........
 P1   X..tX.t.XtXtXXXX
 P2   x.xmx.xmxxxxxxxx
 P3   xmxmxmxmxmxmxmxm
+BAI  1..5..8.1..5.5.^
+ACO  x..x..x.........
 
 [BA]
 BUM  X...X...........
@@ -51,6 +64,8 @@ P1   X..tX.txX..t....
 P2   x.xmxmxmx.xm....
 P3   xmxmxmxm........
 P4   x.smxsms........
+BAI  1..5..8.1..5..8.
+ACO  X..x..x.........
 
 [BB]
 BUM  X...X...........
@@ -59,9 +74,13 @@ P1   X..tX.txXtXtXXtX
 P2   x.xmxmxm........
 P3   xmxmxmxm........
 P4   x.smxsmsxsxsxsxs
+BAI  1..5..8.1..5.5.^
+ACO  X..x..x.........
 
 [FINAL]
 BUM  X...X...X...X...|X...............
 P1   X..tX.t.X..tX.t.|X...............
 P2   x.xmx.xmx.xmx.xm|x...............
 P3   xmxmxmxmxmxmxmxm|................
+BAI  1..5..8.1..5..8.|1---------------
+ACO  x..x..x.x..x..x.|X---------------

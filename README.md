@@ -67,7 +67,7 @@ Uma terceira tela, **BATERIA**, com um sequenciador de 16 trilhas e dez kits. Ne
 
 O seletor **RITMO** traz 40 ritmos de fábrica, 16 do Brasil (samba, samba-enredo, pagode, bossa nova, baião, xote, forró, xaxado, frevo, maracatu, ijexá, axé, samba-rock, sertanejo, sertanejo universitário, MPB balada) e 24 do resto do mundo (rock, pop, punk, shuffle, country, funk, disco, house, hip-hop, reggae, soul, gospel, salsa, cha-cha, bolero, tango, jazz…). Cada ritmo tem oito partes, como nos teclados arranjadores: **INTRO**, as variações **A** e **B**, quatro viradas (A→A, A→B, B→A, B→B) e **FINAL**. A troca de variação passa pela virada no fim do compasso; o FINAL para a bateria sozinho; com **SYNC** armado, a primeira nota que você toca dá a partida.
 
-- **16 trilhas**: as 10 da bateria e 6 de percussão (surdo, tamborim, pandeiro, agogô, ganzá, cuíca, congas, bongô, timbales, clave e outras 16 receitas), todas sintetizadas, com articulação por passo (tapa, platinela, abafado, aro…).
+- **16 trilhas**: as 10 da bateria e 6 de percussão (surdo, tamborim, pandeiro, agogô, ganzá, cuíca, congas, bongô, timbales, clave e outras receitas), todas sintetizadas, com articulação por passo (tapa, platinela, abafado, aro…).
 - **Cada ritmo traz o kit**, a menos que o cadeado do kit esteja fechado.
 - **A grade edita a parte selecionada**; a primeira edição de um ritmo de fábrica cria uma cópia "Nome (meu)" em Meus ritmos, que dá para renomear, exportar e importar.
 - **Os botões do arranjador** aparecem também no PALCO e podem ser aprendidos pelo MIDI Learn.

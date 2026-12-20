@@ -221,6 +221,9 @@ fun PatternDialog(drums: DrumState, onClose: () -> Unit) {
   var confirmClear by remember { mutableStateOf(false) }
   AlertDialog(
     onDismissRequest = onClose,
+    // Eight 44 dp buttons per row do not fit the platform's default dialog width.
+    modifier = Modifier.widthIn(max = 520.dp),
+    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     title = { Text("Padrão") },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -335,6 +338,8 @@ fun PieceEditorDialog(drums: DrumState, track: Int, onStep: () -> Unit, onClose:
   val model = DrumModels.of(modelParam.toReal(modelNorm).roundToInt())
   var menu by remember { mutableStateOf(false) }
   fun id(k: Int) = DrumParam.id(track, k)
+  val pattern by drums.pattern.collectAsStateWithLifecycle()
+  val trackLength = pattern.tracks.firstOrNull { it.voice == track }?.length ?: pattern.length
 
   Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
     Surface(Modifier.fillMaxWidth(0.97f).fillMaxHeight(0.94f), color = VoltColors.background, shape = RoundedCornerShape(12.dp)) {
@@ -364,6 +369,12 @@ fun PieceEditorDialog(drums: DrumState, track: Int, onStep: () -> Unit, onClose:
             DrumKnob(drums, id(DrumParam.DECAY), "Decay", 46.dp, onStep, hue, minWidth = 62.dp)
             DrumKnob(drums, id(DrumParam.SEND), "Envio", 46.dp, onStep, hue, minWidth = 62.dp)
             DrumToggle(drums, id(DrumParam.ERA), "Era", hue, onStep, Modifier.padding(top = 4.dp))
+            // This track's own length (polyrhythm); a tap puts it back on the bar length.
+            DragValueBox(
+              "PASSOS", "$trackLength", start = { trackLength.toFloat() }, min = 1f, max = 64f, dpPerUnit = 4f,
+              onValue = { drums.setTrackLength(track, it.roundToInt()) }, onTap = { drums.setTrackLength(track, pattern.length) },
+              modifier = Modifier.padding(start = 6.dp, top = 4.dp), width = 62.dp,
+            )
           }
           Text("PARÂMETROS DO MODELO", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp, color = VoltColors.dim)
           for (row in model.labels.withIndex().chunked(4)) {

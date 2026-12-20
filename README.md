@@ -52,7 +52,7 @@ Seis operadores, 32 algoritmos, envelopes de 4 taxas e 4 níveis, escala de tecl
 Uma terceira tela, **BATERIA**, com um sequenciador de 12 trilhas e oito kits. Nenhuma amostra: cada peça é sintetizada na hora por um de 12 modelos (bumbo e caixa analógicos no estilo 808 e 909, tons, palmas, metais de seis osciladores quadrados para chimbal e prato, cowbell, aro, FM com dois pares de operadores e modelos modais de membrana e caixa com esteira). Uma etapa de "era digital" (taxa de amostragem, bits e compressão µ-law) aproxima o som das máquinas de 8 bits dos anos 80, e a bateria tem o próprio bus: saturação, compressor e uma sala com gate.
 
 - **Kits de fábrica**: Ritmo 808, Ritmo 909, Linn, DMX, Ritmo 707, Rock, Jazz baqueta e Jazz escovinha. São sons inspirados nessas máquinas e estilos, feitos do zero, sem amostras nem ROMs.
-- **Sequenciador**: até 64 passos, comprimento por trilha, swing, velocity, acento, flam, ratchet (até 4x), probabilidade e microtiming por passo; mute e solo; a troca de padrão espera o fim do compasso.
+- **Sequenciador**: até 64 passos, cada trilha com o próprio comprimento (polirritmo), swing, velocity, acento, flam, ratchet (até 4x), probabilidade e microtiming por passo; mute e solo; a troca de padrão espera o fim do compasso.
 - **Pads na tela e REC**: os 12 pads tocam na hora; com REC ligado, o que você toca entra no passo mais próximo.
 - **MIDI**: a bateria escuta o canal 10 (configurável) com o mapa General MIDI (36 bumbo, 38 caixa, 42 chimbal…). O arpejador do synth segue o BPM da bateria enquanto ela toca.
 

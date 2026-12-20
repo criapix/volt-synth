@@ -167,9 +167,10 @@ A bateria foi vista no emulador e medida no PC; no aparelho nada foi testado. **
 |---|---|---|---|
 | 37 | BATERIA: tocar nos 12 pads, um por vez | Cada peça soa na hora, sem atraso perceptível; o pad acende | |
 | 38 | Escolher cada um dos 8 kits (botão KIT) com o padrão tocando | A troca não estala; anotar para cada kit se lembra o original: 808, 909, LinnDrum, DMX, 707, Rock, Jazz baqueta, Jazz escovinha | |
-| 39 | Segurar um pad (editor da peça): mexer em afinação, decay e nos parâmetros do modelo, TOCAR | O som muda como o nome diz; a forma de onda aparece em ÚLTIMA BATIDA | |
+| 39 | Segurar o nome de uma trilha na grade (editor da peça): mexer em afinação, decay e nos parâmetros do modelo, TOCAR | O som muda como o nome diz; a forma de onda aparece em ÚLTIMA BATIDA | |
 | 40 | ▶ com o padrão Rock; mudar o BPM (arrastar e tocar no número) | Tempo firme; mudar o BPM não atrasa nem pula passos | |
 | 41 | Detalhe do passo (segurar um passo): acento, flam, ratchet 2x–4x, probabilidade 50 %, microtiming ±50 % | Cada um se ouve; probabilidade falha mais ou menos metade das vezes | |
+| 41b | PASSOS na barra: 32, depois 64; no editor do chimbal, PASSOS 12 (arrastar) | A grade mostra 32/64 colunas; o chimbal se desloca contra o bumbo (polirritmo); tocar no PASSOS do editor volta ao compasso | |
 | 42 | Trocar de padrão tocando | A troca espera o fim do compasso | |
 | 43 | REC ligado, tocar os pads no tempo | As batidas caem no passo mais próximo, sem atraso sistemático | |
 | 44 | CK61 no canal 10 (ou o canal escolhido em ⋮ → Configurações): notas 36, 38, 42, 46, 49, 51 | Bumbo, caixa, chimbal fechado, aberto, prato, condução | |

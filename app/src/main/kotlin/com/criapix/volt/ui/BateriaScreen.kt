@@ -49,6 +49,7 @@ import com.criapix.volt.drums.EngineView
 import com.criapix.volt.drums.Pattern
 import com.criapix.volt.drums.Track
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private val EMPTY_CELL = Color(0xFF1F2329)
 private val EMPTY_BEAT = Color(0xFF2A2F37)
@@ -108,6 +109,13 @@ private fun TopRow(drums: DrumState, onStep: () -> Unit, onKit: () -> Unit, onKi
     DragValueBox(
       "SWING", "${pattern.swing} %", start = { drums.pattern.value.swing.toFloat() }, min = 50f, max = 75f, dpPerUnit = 6f,
       onValue = { drums.setSwing(it.toInt()) }, onTap = { drums.setSwing(50) }, dim = triplets, width = 62.dp,
+    )
+    // Bar length; drag for any value 1..64, tap to step through 16, 32 and 64.
+    DragValueBox(
+      "PASSOS", "${pattern.length}", start = { drums.pattern.value.length.toFloat() }, min = 1f, max = 64f, dpPerUnit = 4f,
+      onValue = { drums.setPatternLength(it.roundToInt()) },
+      onTap = { val l = drums.pattern.value.length; drums.setPatternLength(if (l < 16) 16 else if (l < 32) 32 else if (l < 64) 64 else 16) },
+      width = 58.dp,
     )
     SegmentSwitch(listOf("16", "12"), if (triplets) 1 else 0, listOf(VoltColors.text, VoltColors.text)) { drums.setStepsPerBeat(if (it == 1) 3 else 4); onStep() }
     PlayButton(drums, onStep)

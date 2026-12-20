@@ -130,7 +130,9 @@ Fonte: log do app coletado por USB, sessão que começa às 11:10:54 (app 0.2.0)
 - Capturas no emulador (medium_phone, 1440×3120 a 560 dpi, paisagem; `build/fx.png`, `arp.png`, `keys.png`, `hold.png`, não versionadas): as abas OSC FILTRO ENV MOD ARP FX aparecem; **na aba FX os seis grupos cabem sem rolagem**; o teclado sobe cobrindo a parte de baixo, mostra C3 – C5, Oitava −/+, e uma tecla tocada acende e a barra mostra "1 vozes"; logcat sem crash. Com o teclado aberto, a aba ARP (grupo único com seletor de modo e de divisão) fica parcialmente coberta e o grupo rola; feche o teclado para ver os knobs. Arpejo contínuo, Hold e carregar o preset 041 não foram exercitados no emulador (só os testes do motor cobrem).
 
 ## Plano 5 (banco final, polifonia sob carga, ícone, release 1.0) — 2026-11-12
-Ferramentas no PC: `.	oolsender-presets.ps1` (WAV por preset + `buildender\index.html` + `loudness.csv`) e `-Stress` (CPU por preset). Linha de base dos testes do motor: 81; depois das Tarefas 1–2: 84.
+Ferramentas no PC: `.	ools
+ender-presets.ps1` (WAV por preset + `build
+ender\index.html` + `loudness.csv`) e `-Stress` (CPU por preset). Linha de base dos testes do motor: 81; depois das Tarefas 1–2: 84.
 
 ### Nível dos presets de fábrica (antes do balanceamento)
 Nível = a janela de 400 ms mais alta do trecho, RMS em dBFS. Mediana dos 43 presets: **−22,6 dB** (mín. −42,5, máx. −10,7).
@@ -263,4 +265,4 @@ Design em `docs/plans/2026-12-20-volt-drums-design.md`, plano em `docs/plans/202
 - **Armadilha de medição.** Nível, pan, envio e volume suavizam em ~10 ms depois de um `postKit`: medir uma batida logo após carregar o kit dá o nível errado (as ferramentas esperam 0,1–0,3 s).
 - **CPU no PC** (`volt_bench`): 12 vozes a cada semicolcheia a 120 BPM, sala e compressor ligados: 28,7× o tempo real, **3,5 % de um núcleo**. O pior caso de custo é o Prato modal (12 vozes × 1 s em 46 ms). No celular não foi medido.
 - **Ouvir no PC.** `.\tools\render-presets.ps1 -Drums` gera `build\render-drums\*.wav` (8 s de groove, a cauda e as 12 peças sozinhas) e um índice com players.
-- **Tela.** BATERIA é a terceira vista da barra; nas outras vistas a barra mostra só ▶/■ da bateria (com BPM e padrão ali o nome do preset não cabia). Segurar o nome de uma trilha abre o editor da peça; segurar um passo abre o detalhe do passo. O canal MIDI da bateria (padrão 10, ou desligado) fica em ⋮ → Configurações.
+- **Tela.** BATERIA é a terceira vista da barra; nas outras vistas a barra mostra só ▶/■ da bateria (com BPM e padrão ali o nome do preset não cabia). Segurar o nome de uma trilha abre o editor da peça; segurar um passo abre o detalhe do passo. PASSOS na barra muda o tamanho do compasso (arrastar: 1 a 64; tocar: 16 → 32 → 64); PASSOS no editor da peça dá a essa trilha um tamanho próprio (polirritmo; tocar volta ao do compasso). Esses dois controles faltavam na primeira versão da tela e entraram na verificação final. O canal MIDI da bateria (padrão 10, ou desligado) fica em ⋮ → Configurações.

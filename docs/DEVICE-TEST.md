@@ -161,7 +161,7 @@ As telas novas foram vistas no emulador (landscape 2400 x 1080). No aparelho ain
 | 36 | Tocar com 8 a 16 notas, ver "Carga do motor" (⋮) | Anotar se os desenhos pesam: o pico de CPU e se há estouros comparados com a versão anterior | |
 
 ## Bateria eletrônica (tela BATERIA, sequenciador e kits)
-A bateria foi vista no emulador e medida no PC; no aparelho nada foi testado. **Ninguém ouviu os kits com atenção ainda**: o timbre de cada peça é a parte que mais precisa do seu ouvido.
+A bateria foi vista no emulador e medida no PC. No S25 Ultra (via adb, sem ouvir) foram conferidos a tela, a troca de kit e a carga do motor (passo 46); o resto da tabela ainda falta. **Ninguém ouviu os kits com atenção ainda**: o timbre de cada peça é a parte que mais precisa do seu ouvido.
 
 | # | Passo | Esperado | Resultado |
 |---|---|---|---|
@@ -175,5 +175,5 @@ A bateria foi vista no emulador e medida no PC; no aparelho nada foi testado. **
 | 43 | REC ligado, tocar os pads no tempo | As batidas caem no passo mais próximo, sem atraso sistemático | |
 | 44 | CK61 no canal 10 (ou o canal escolhido em ⋮ → Configurações): notas 36, 38, 42, 46, 49, 51 | Bumbo, caixa, chimbal fechado, aberto, prato, condução | |
 | 45 | Synth e bateria juntos: o arpejador ligado com a bateria tocando | O arpejo segue o BPM da bateria; nada satura de forma estranha | |
-| 46 | ⋮ → Carga do motor com o kit Rock (sala ligada) e o padrão tocando, mais um acorde de 8 notas | Anotar a carga; no PC a bateria sozinha usa 3,7 % de um núcleo | |
+| 46 | ⋮ → Carga do motor com o kit Rock (sala ligada) e o padrão tocando, mais um acorde de 8 notas | Anotar a carga; no PC a bateria sozinha usa 3,5 % de um núcleo | S25 Ultra, 2026-12-20, sem o acorde: 4 % com o 808 e com o Rock, 0 estouros, AAudio exclusivo, bloco 96, latência de saída 8,4–10 ms |
 | 47 | Fechar o app e abrir de novo | O kit, os padrões e o BPM voltam como estavam | |

@@ -179,20 +179,20 @@ A bateria foi vista no emulador e medida no PC. No S25 Ultra (via adb, sem ouvir
 | 47 | Fechar o app e abrir de novo | O kit, os padrões e o BPM voltam como estavam | |
 
 ## Arranjador de ritmos (versão 1.3.0)
-Visto no emulador com a geometria do S25 Ultra; **nada foi ouvido ainda**. O mais importante aqui é o seu ouvido: se cada levada soa como o estilo e se as viradas e finais caem no lugar.
+Visto no emulador com a geometria do S25 Ultra e no S25 Ultra via adb (passos 51, 52, 54, 55 e 60); **nada foi ouvido ainda**. O mais importante aqui é o seu ouvido: se cada levada soa como o estilo e se as viradas e finais caem no lugar.
 
 | # | Passo | Esperado | Resultado |
 |---|---|---|---|
 | 48 | RITMO: abrir o seletor, segurar um card | Toca a parte A como prévia; soltar para | |
 | 49 | Ouvir os 16 ritmos do Brasil (samba, bossa, baião, xote, frevo, maracatu…) | Cada um lembra o estilo; anotar os que não lembram | |
 | 50 | Ouvir os 24 do resto (rock, pop, funk, reggae, salsa, jazz…) | Idem | |
-| 51 | INTRO armado, depois ▶ | A introdução toca uma vez e entra em A | |
-| 52 | Tocando A, apertar B | A virada A→B no fim do compasso, depois B | |
+| 51 | INTRO armado, depois ▶ | A introdução toca uma vez e entra em A | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba, ok |
+| 52 | Tocando A, apertar B | A virada A→B no fim do compasso, depois B | S25 Ultra, 2026-12-20 (via adb, sem ouvir): a virada A→B tocou e entrou em B |
 | 53 | VIRADA sozinha | Uma virada da variação atual, volta à mesma variação | |
-| 54 | FINAL | O final toca e a bateria para sozinha | |
-| 55 | SYNC armado, tocar uma nota no CK61 | A bateria começa junto com a nota | |
+| 54 | FINAL | O final toca e a bateria para sozinha | S25 Ultra, 2026-12-20 (via adb, sem ouvir): ok |
+| 55 | SYNC armado, tocar uma nota no CK61 | A bateria começa junto com a nota | S25 Ultra, 2026-12-20 (via adb, sem ouvir): com uma tecla do PALCO (sem o CK61), ok |
 | 56 | Cadeado do kit fechado, trocar de ritmo | O kit não muda | |
 | 57 | Mudar um passo de um ritmo de fábrica | Aparece "Nome (meu)" em Meus ritmos; o de fábrica continua igual | |
 | 58 | PERCUSSÃO: segurar um passo do pandeiro e trocar a articulação | Polegar, tapa, platinela e abafado soam diferentes | |
 | 59 | Mapear INTRO/A/B/VIRADA/FINAL/SYNC no MIDI Learn a botões do CK61 | Os botões comandam o arranjador | |
-| 60 | ⋮ → Carga do motor com um ritmo de 6 percussões tocando mais um acorde | Anotar a carga; no PC o pior caso usa 5,9 % de um núcleo | |
+| 60 | ⋮ → Carga do motor com um ritmo de 6 percussões tocando mais um acorde | Anotar a carga; no PC o pior caso usa 5,9 % de um núcleo | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba na parte B, sem o acorde: 4 %, 0 estouros, AAudio exclusivo, bloco 96, latência de saída 9,3 ms |

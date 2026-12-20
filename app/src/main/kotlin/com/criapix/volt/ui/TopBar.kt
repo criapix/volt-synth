@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,14 +31,22 @@ import androidx.compose.ui.unit.sp
 import com.criapix.volt.midi.MidiAction
 import com.criapix.volt.midi.Target
 
+/**
+ * True when the bar is narrower than [COMPACT_BAR]: gaps, paddings and letter spacing shrink so the preset name keeps
+ * some room (a Galaxy S25 Ultra in landscape gives the app about 800 dp, the emulator 914 dp).
+ */
+val LocalCompactBar = compositionLocalOf { false }
+private val COMPACT_BAR = 900.dp
+
 /** A small button of the top bar. */
 @Composable
 private fun BarButton(text: String, modifier: Modifier = Modifier, fill: Color = VoltColors.raised, color: Color = VoltColors.text, width: Dp? = null, onClick: () -> kotlin.Unit) {
+  val compact = LocalCompactBar.current
   Box(
     modifier.height(34.dp).let { if (width != null) it.width(width) else it }
-      .background(fill, RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 9.dp),
+      .background(fill, RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = if (compact) 7.dp else 9.dp),
     contentAlignment = Alignment.Center,
-  ) { Text(text, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, color = color, maxLines = 1, softWrap = false) }
+  ) { Text(text, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = if (compact) 0.2.sp else 0.4.sp, color = color, maxLines = 1, softWrap = false) }
 }
 
 /**
@@ -54,10 +65,13 @@ fun TopBar(
   showKeys: Boolean = false, keyboardOpen: Boolean = false, onKeyboard: () -> kotlin.Unit = {},
   transport: @Composable () -> kotlin.Unit = {}, showSynthControls: Boolean = true,
 ) {
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+  val compact = maxWidth < COMPACT_BAR
+  CompositionLocalProvider(LocalCompactBar provides compact) {
   Row(
-    Modifier.fillMaxWidth().height(48.dp).background(VoltColors.panel).padding(horizontal = 8.dp),
+    Modifier.fillMaxWidth().height(48.dp).background(VoltColors.panel).padding(horizontal = if (compact) 6.dp else 8.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
   ) {
     LearnTarget(Target.Action(MidiAction.PREV)) { BarButton("◀", onClick = onPrev, width = 34.dp) }
     Column(
@@ -87,7 +101,7 @@ fun TopBar(
     ) {
       Box(Modifier.size(9.dp).background(if (midiLit) VoltColors.accent2 else if (midiDevices > 0) VoltColors.track else VoltColors.panel, CircleShape))
       Text(
-        when { learnActive -> "APRENDER"; midiDevices > 0 -> "MIDI"; else -> "sem MIDI" },
+        when { learnActive -> "APRENDER"; midiDevices > 0 || compact -> "MIDI"; else -> "sem MIDI" },
         fontSize = 11.sp, lineHeight = 14.sp, color = if (learnActive) Color.Black else VoltColors.text,
       )
     }
@@ -101,18 +115,21 @@ fun TopBar(
     }
     BarButton("⋮", onClick = onMenu, width = 32.dp)
   }
+  }
+  }
 }
 
 /** A two-option switch in the top bar's style; [options] are the labels, [hues] the colour each one takes when chosen. */
 @Composable
 fun SegmentSwitch(options: List<String>, selected: Int, hues: List<Color>, modifier: Modifier = Modifier, onSelect: (Int) -> kotlin.Unit) {
+  val compact = LocalCompactBar.current
   Row(modifier.height(36.dp).background(VoltColors.background, RoundedCornerShape(10.dp)).border(1.dp, VoltColors.raised, RoundedCornerShape(10.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
     options.forEachIndexed { i, o ->
       val on = i == selected
       Box(
-        Modifier.fillMaxHeight().background(if (on) hues[i] else Color.Transparent, RoundedCornerShape(8.dp)).clickable { if (!on) onSelect(i) }.padding(horizontal = 10.dp),
+        Modifier.fillMaxHeight().background(if (on) hues[i] else Color.Transparent, RoundedCornerShape(8.dp)).clickable { if (!on) onSelect(i) }.padding(horizontal = if (compact) 7.dp else 10.dp),
         contentAlignment = Alignment.Center,
-      ) { Text(o, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = if (on) Color(0xFF0B0C11) else VoltColors.dim, maxLines = 1, softWrap = false) }
+      ) { Text(o, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (compact) 0.3.sp else 0.8.sp, color = if (on) Color(0xFF0B0C11) else VoltColors.dim, maxLines = 1, softWrap = false) }
     }
   }
 }

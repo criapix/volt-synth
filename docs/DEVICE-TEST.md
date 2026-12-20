@@ -198,13 +198,13 @@ Visto no emulador com a geometria do S25 Ultra e no S25 Ultra via adb (passos 51
 | 60 | ⋮ → Carga do motor com um ritmo de 6 percussões tocando mais um acorde | Anotar a carga; no PC o pior caso usa 5,9 % de um núcleo | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba na parte B, sem o acorde: 4 %, 0 estouros, AAudio exclusivo, bloco 96, latência de saída 9,3 ms |
 
 ## Acompanhamento harmônico (versão 1.4.0)
-Visto só no emulador com a geometria do S25 Ultra: a barra ACOMP, as abas HARMONIA e ACOMP e o SPLIT pelo teclado da tela (o acorde C apareceu e o SYNC deu a partida). **Nada foi ouvido, e nada foi tocado no aparelho.** O mais importante é o seu ouvido: se o baixo, o acorde e o pad seguem o acorde certo, na hora certa, e se o AUTO escolhe acordes que cabem na melodia.
+Visto no emulador com a geometria do S25 Ultra e no S25 Ultra via adb (passos 61, 63 e 72). **Nada foi ouvido.** O mais importante é o seu ouvido: se o baixo, o acorde e o pad seguem o acorde certo, na hora certa, e se o AUTO escolhe acordes que cabem na melodia.
 
 | # | Passo | Esperado | Resultado |
 |---|---|---|---|
-| 61 | Instalar por cima da 1.3.0 e abrir a BATERIA → HARMONIA | O ritmo da sessão já mostra as trilhas BAI/ACO/PAD | |
+| 61 | Instalar por cima da 1.3.0 e abrir a BATERIA → HARMONIA | O ritmo da sessão já mostra as trilhas BAI/ACO/PAD | S25 Ultra, 2026-12-20 (via adb, sem ouvir): instalou por cima da 1.3.0; a sessão era "Funk carioca (meu)", cópia do usuário, que fica sem harmonia (só os de fábrica recebem); o Samba de fábrica mostra BAI/ACO |
 | 62 | ACOMP em MANUAL, tocar no CK61 com a bateria tocando | Só a bateria acompanha; o teclado inteiro toca o synth | |
-| 63 | SPLIT, SYNC armado, tocar Dó-Mi-Sol abaixo do F#3 | A bateria começa, o leitor mostra C, o baixo, o acorde e o pad entram em C | |
+| 63 | SPLIT, SYNC armado, tocar Dó-Mi-Sol abaixo do F#3 | A bateria começa, o leitor mostra C, o baixo, o acorde e o pad entram em C | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba, com uma tecla do PALCO abaixo do split (1 dedo, sem o CK61): o leitor mostrou D e a bateria partiu |
 | 64 | SPLIT, 1 dedo: só o Dó; o Dó com uma tecla preta à esquerda; com uma branca à esquerda; com uma branca e uma preta | C, Cm, C7 e Cm7 (a tecla mais à direita é a raiz) | |
 | 65 | SPLIT com MEMÓRIA ligada, soltar a mão esquerda | O acorde continua; com a MEMÓRIA desligada, o acompanhamento para | |
 | 66 | Progressão C – Am – F – G na mão esquerda, melodia na direita | Os acordes trocam no tempo; a melodia sai pelo preset do synth | |
@@ -213,4 +213,4 @@ Visto só no emulador com a geometria do S25 Ultra: a barra ACOMP, as abas HARMO
 | 69 | AUTO: travar o tom (cadeado) e mudar de tom | Com o tom travado, os acordes ficam no tom travado | |
 | 70 | ACOMP: trocar o som do acorde, mudar nível, MUDO e oitava | Cada camada muda sozinha; com a TRAVA DE TIMBRES, trocar de ritmo não muda os sons | |
 | 71 | Mapear ACOMP, MEMÓRIA, trava do tom e APRENDER SPLIT no MIDI Learn | Os botões do CK61 comandam o acompanhamento | |
-| 72 | ⋮ → Carga do motor com ritmo + acompanhamento + acorde no synth | Anotar a carga; no PC, as três camadas somam 12,2 % de um núcleo com 16 vozes do synth | |
+| 72 | ⋮ → Carga do motor com ritmo + acompanhamento + acorde no synth | Anotar a carga; no PC, as três camadas somam 12,2 % de um núcleo com 16 vozes do synth | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba com as três camadas em D, sem acorde no synth: 4 %, 0 estouros, AAudio exclusivo, bloco 96, latência de saída 8,8 ms |

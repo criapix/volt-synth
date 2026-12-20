@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity() {
       onExportLog = { logLauncher.launch("volt-log.txt") },
       version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?",
       onExportSyx = ::exportSyx,
+      onReconnectMidi = { midi.reconnect() },
       onImport = { importLauncher.launch(arrayOf("*/*")) },
     )
     setContent { VoltScreen(model, io) }

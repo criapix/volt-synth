@@ -45,6 +45,7 @@ import com.criapix.volt.state.SynthState
 fun MidiMapDialog(state: SynthState, io: ScreenIo, onClose: () -> kotlin.Unit) {
   val bindings by io.learn.bindings.collectAsStateWithLifecycle()
   val last by io.lastMidi.collectAsStateWithLifecycle()
+  val devices by io.midiDevices.collectAsStateWithLifecycle()
   var channel by remember { mutableIntStateOf(io.midiSettings.channel) }
   var takeover by remember { mutableStateOf(io.midiSettings.softTakeover) }
   var confirmClear by remember { mutableStateOf(false) }
@@ -72,6 +73,14 @@ fun MidiMapDialog(state: SynthState, io: ScreenIo, onClose: () -> kotlin.Unit) {
               Text("Depois de trocar de preset, o controle só assume o parâmetro quando passa pelo valor atual.", fontSize = 11.sp, lineHeight = 14.sp, color = VoltColors.dim)
             }
             Switch(takeover, { takeover = it; io.midiSettings.softTakeover = it })
+          }
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Dispositivos: $devices", fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(
+              "Reconectar MIDI", fontSize = 13.sp, color = Color.Black,
+              modifier = Modifier.background(VoltColors.accent, RoundedCornerShape(14.dp))
+                .clickable { io.onReconnectMidi() }.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
           }
           Text("Última mensagem: ${last.ifEmpty { "nenhuma" }}", fontSize = 13.sp)
           Text("Mapa de fábrica", fontSize = 12.sp, color = VoltColors.dim)

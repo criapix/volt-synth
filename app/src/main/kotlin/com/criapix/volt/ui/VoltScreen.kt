@@ -75,6 +75,8 @@ class ScreenIo(
   val maxVoices: MaxVoices = MaxVoices.Fixed,
   val onExportLog: () -> kotlin.Unit = {},
   val version: String = "",
+  /** Closes and reopens every MIDI device (like replugging the cable). */
+  val onReconnectMidi: () -> kotlin.Unit = {},
 )
 
 /** The polyphony cap setting, behind an interface so the UI does not touch Prefs or Native. */

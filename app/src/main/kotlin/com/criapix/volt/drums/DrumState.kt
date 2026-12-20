@@ -9,9 +9,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * What the engine reported at the last [DrumState.poll].
- * [steps] is the current step of each of the 12 tracks (-1 stopped); [hits] counts every hit of each track
- * (a pad glows when its counter changes); [levels] is each voice's level, 0..1.
+ * What the engine reported at the last [DrumState.poll] (layout: engine drums/drum_machine.h, arranger design 5.1).
+ * [globalStep] is the step inside the playing part; [steps] is the current step of each of the 16 tracks (-1 stopped);
+ * [hits] counts every hit of each track (a pad glows when its counter changes); [levels] is each voice's level, 0..1.
+ * Arranger: [part] playing ([Parts], -1 stopped), [pending] part (-1 none), [bar] inside the part, [variation]
+ * ([Parts.A] or [Parts.B]), [armed] bits (1 intro, 2 sync), [fillTarget] (-1 none), [serial] of the style playing.
  */
 class EngineView(
   val playing: Boolean,
@@ -20,9 +22,48 @@ class EngineView(
   val steps: IntArray,
   val hits: IntArray,
   val levels: FloatArray,
+  val part: Int = -1,
+  val pending: Int = -1,
+  val bar: Int = 0,
+  val variation: Int = Parts.A,
+  val armed: Int = 0,
+  val fillTarget: Int = -1,
+  val serial: Int = 0,
 ) {
+  val introArmed: Boolean get() = armed and 1 != 0
+  val syncArmed: Boolean get() = armed and 2 != 0
+
   companion object {
+    const val STATE_INTS = 64
+    const val STEPS = 4
+    const val HITS = 20
+    const val LEVELS = 36
+    const val PART = 52
+    const val PENDING = 53
+    const val BAR = 54
+    const val VARIATION = 55
+    const val ARMED = 56
+    const val FILL_TARGET = 57
+    const val SERIAL = 58
+
     val STOPPED = EngineView(false, -1, 0f, IntArray(DrumTracks.COUNT) { -1 }, IntArray(DrumTracks.COUNT), FloatArray(DrumTracks.COUNT))
+
+    /** Decodes the engine's state ints ([STATE_INTS] of them). */
+    fun of(s: IntArray) = EngineView(
+      playing = s[0] != 0,
+      globalStep = s[1],
+      phase = s[2] / 1000f,
+      steps = IntArray(DrumTracks.COUNT) { s[STEPS + it] },
+      hits = IntArray(DrumTracks.COUNT) { s[HITS + it] },
+      levels = FloatArray(DrumTracks.COUNT) { s[LEVELS + it] / 1000f },
+      part = s[PART],
+      pending = s[PENDING],
+      bar = s[BAR],
+      variation = s[VARIATION],
+      armed = s[ARMED],
+      fillTarget = s[FILL_TARGET],
+      serial = s[SERIAL],
+    )
   }
 }
 
@@ -63,7 +104,6 @@ class DrumState(
     const val MIN_BPM = 40f
     const val MAX_BPM = 240f
     const val BANK_SIZE = DefaultBank.SIZE
-    private const val STATE_INTS = 40
     private val sessionJson = Json { ignoreUnknownKeys = true }
   }
 
@@ -83,7 +123,7 @@ class DrumState(
   private val _selected = MutableStateFlow(0)
   private val _view = MutableStateFlow(EngineView.STOPPED)
 
-  private val stateBuf = IntArray(STATE_INTS)
+  private val stateBuf = IntArray(EngineView.STATE_INTS)
   private var lastView = EngineView.STOPPED
   private var kitPending = false
   private var patternPending: Boolean? = null  // atBarEnd of the pattern send that must be retried
@@ -159,6 +199,56 @@ class DrumState(
     for (i in flows.indices) flows[i].value = values[i]
     kitPending = !out.loadKit(values)
   }
+
+  // ---- rhythms and the arranger (arranger design 5, 8, 9) ----
+  // SPINE CONTRACT: the UI codes against these signatures; the Kotlin core front implements them
+  // (the bodies below are placeholders). Keep the names and meanings; add members if needed.
+
+  private val _ritmo = MutableStateFlow<Ritmo?>(null)
+  private val _ritmoRef = MutableStateFlow<RitmoRef?>(null)
+  private val _editPart = MutableStateFlow(Parts.A)
+  private val _follow = MutableStateFlow(true)
+  private val _kitLock = MutableStateFlow(false)
+  private val _showPerc = MutableStateFlow(false)
+
+  /** The loaded rhythm, with the user's edits (null: none loaded yet). */
+  val ritmo: StateFlow<Ritmo?> = _ritmo
+  /** The picker entry of the loaded rhythm (a copy-on-edit moves it to the user's copy). */
+  val ritmoRef: StateFlow<RitmoRef?> = _ritmoRef
+  /** Every rhythm: factory (by category, in [RitmoCategories] order) then the user's ([RitmoCategories.MINE]). */
+  fun ritmos(): List<RitmoRef> = emptyList()
+  /** Loads a rhythm: its parts into the engine (at the next bar line while playing), its BPM, its kit (unless
+   *  [kitLock]) and its percussion P1..P6. False when it cannot be read. */
+  fun selectRitmo(id: String): Boolean = false
+  /** Long-press preview in the picker: plays part A of [id] (its kit and percussion) without selecting it. */
+  fun previewRitmo(id: String) {}
+  /** Ends the preview and restores the selected rhythm, kit and transport. */
+  fun stopPreview() {}
+  /** User rhythms only. */
+  fun renameRitmo(id: String, name: String): RitmoRef? = null
+  fun deleteRitmo(id: String) {}
+  /** The rhythm in the text notation (arranger design 7.1), for sharing. */
+  fun exportRitmo(id: String): String = ""
+  /** Adds a user rhythm from the text notation; the failure message is in Portuguese, for the screen. */
+  fun importRitmo(text: String): Result<RitmoRef> = Result.failure(IllegalStateException("não implementado"))
+
+  /** The part the grid edits ([Parts]); [pattern] is that part (an empty bar when the part is empty). */
+  val editPart: StateFlow<Int> = _editPart
+  fun setEditPart(p: Int) { _editPart.value = p.coerceIn(0, Parts.COUNT - 1) }
+  /** "seguir": while playing, [editPart] follows the part that sounds. */
+  val follow: StateFlow<Boolean> = _follow
+  fun setFollow(on: Boolean) { _follow.value = on }
+
+  /** An arranger button ([ArrCmd]); ▶/■ stay [setPlaying]. */
+  fun command(cmd: Int) { out.arranger(cmd) }
+
+  /** Kit lock: when on, choosing a rhythm changes only P1..P6. */
+  val kitLock: StateFlow<Boolean> = _kitLock
+  fun setKitLock(on: Boolean) { _kitLock.value = on }
+
+  /** The grid and pads show the percussion (P1..P6) instead of the 10 drum tracks. */
+  val showPerc: StateFlow<Boolean> = _showPerc
+  fun setShowPerc(on: Boolean) { _showPerc.value = on }
 
   // ---- patterns ----
 
@@ -287,9 +377,9 @@ class DrumState(
   }
 
   /** A MIDI note on the drum channel: only plays the track. Safe from any thread. */
-  override fun drumHit(track: Int, velocity: Float) {
+  override fun drumHit(track: Int, velocity: Float, artic: Int) {
     if (track !in 0 until DrumTracks.COUNT) return
-    out.trigger(track, velocity.coerceIn(0f, 1f))
+    out.trigger(track, velocity.coerceIn(0f, 1f), artic.coerceIn(0, 3))
   }
 
   /** Reads the engine state (call once per frame), retries a kit or pattern the engine queue refused, and publishes [view]. */
@@ -297,15 +387,7 @@ class DrumState(
     if (kitPending) kitPending = !out.loadKit(snapshot())
     patternPending?.let { sendPattern(it) }
     out.state(stateBuf)
-    val s = stateBuf
-    val v = EngineView(
-      playing = s[0] != 0,
-      globalStep = s[1],
-      phase = s[2] / 1000f,
-      steps = IntArray(DrumTracks.COUNT) { s[4 + it] },
-      hits = IntArray(DrumTracks.COUNT) { s[16 + it] },
-      levels = FloatArray(DrumTracks.COUNT) { s[28 + it] / 1000f },
-    )
+    val v = EngineView.of(stateBuf)
     // The engine restarts its step count when it switches pattern (or stops): the queued switch happened.
     if (switchQueued && (!v.playing || v.globalStep < lastView.globalStep)) switchQueued = false
     lastView = v

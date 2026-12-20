@@ -89,7 +89,18 @@ JNI(jboolean, drumLoadKit)(JNIEnv* env, jobject, jfloatArray values) {
   env->GetFloatArrayRegion(values, 0, count, buf);
   return g_audio.engine().postKit(buf, count) ? JNI_TRUE : JNI_FALSE;
 }
-JNI(void, drumTrigger)(JNIEnv*, jobject, jint track, jfloat velocity) { g_audio.engine().post({Event::DrumTrigger, track, velocity}); }
+JNI(void, drumTrigger)(JNIEnv*, jobject, jint track, jfloat velocity, jint artic) {
+  g_audio.engine().post({Event::DrumTrigger, (track & 0xff) | ((artic & 3) << 8), velocity});
+}
+JNI(void, drumArranger)(JNIEnv*, jobject, jint command) { g_audio.engine().post({Event::DrumArr, command, 0.0f}); }
+JNI(jboolean, drumStyle)(JNIEnv* env, jobject, jintArray data, jboolean atBarEnd) {
+  const jsize n = env->GetArrayLength(data);
+  jint* p = env->GetIntArrayElements(data, nullptr);  // a whole rhythm is up to about 66k ints: not a stack copy
+  if (!p) return JNI_FALSE;
+  const bool ok = g_audio.engine().postStyle(reinterpret_cast<const int32_t*>(p), n, atBarEnd == JNI_TRUE);
+  env->ReleaseIntArrayElements(data, p, JNI_ABORT);
+  return ok ? JNI_TRUE : JNI_FALSE;
+}
 JNI(void, drumPlay)(JNIEnv*, jobject, jboolean on) { g_audio.engine().post({Event::DrumPlay, on ? 1 : 0, 0.0f}); }
 JNI(void, drumBpm)(JNIEnv*, jobject, jfloat bpm) { g_audio.engine().post({Event::DrumBpm, 0, bpm}); }
 JNI(void, drumScopeTrack)(JNIEnv*, jobject, jint track) { g_audio.engine().post({Event::DrumScope, track, 0.0f}); }

@@ -3,6 +3,7 @@
 #include "drums/models_analog.h"
 #include "drums/models_fm.h"
 #include "drums/models_modal.h"
+#include "drums/models_perc.h"
 
 // One drum voice: every model by value (all small), the active one ticks. Allocation-free.
 namespace volt::drums {
@@ -25,6 +26,9 @@ class DrumVoice {
       case kModalDrum: modal_.start(h); break;
       case kModalSnare: modalSnare_.start(h); break;
       case kCymbal: cymbal_.start(h); break;
+      case kPandeiro: pandeiro_.start(h); break;
+      case kChocalho: chocalho_.start(h); break;
+      case kCuica: cuica_.start(h); break;
     }
   }
 
@@ -45,6 +49,9 @@ class DrumVoice {
       case kModalDrum: x = modal_.tick(); done = modal_.done(); break;
       case kModalSnare: x = modalSnare_.tick(); done = modalSnare_.done(); break;
       case kCymbal: x = cymbal_.tick(); done = cymbal_.done(); break;
+      case kPandeiro: x = pandeiro_.tick(); done = pandeiro_.done(); break;
+      case kChocalho: x = chocalho_.tick(); done = chocalho_.done(); break;
+      case kCuica: x = cuica_.tick(); done = cuica_.done(); break;
     }
     if (done) active_ = false;
     return x;
@@ -59,6 +66,7 @@ class DrumVoice {
   Kick808 kick808_; Kick909 kick909_; SnareAnalog snareA_; TomAnalog tomA_; Clap clap_; Metal metal_; Cowbell cowbell_; Rim rim_;
   FmPerc fm_;
   ModalDrum modal_; ModalSnare modalSnare_; Cymbal cymbal_;
+  Pandeiro pandeiro_; Chocalho chocalho_; Cuica cuica_;
 };
 
 }  // namespace volt::drums

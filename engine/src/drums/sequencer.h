@@ -9,10 +9,11 @@ namespace volt::drums {
 
 struct SeqHit {
   int track;      // pattern track index
-  int voice;      // drum voice 0..11
+  int voice;      // drum voice 0..kTracks-1
   int offset;     // sample offset inside the advance() span, 0..n-1
   float velocity; // 0..1 (step velocity / 127; a flam grace hit is half of it)
   bool accent;
+  int artic;      // 0..3, the step's articulation
 };
 
 class Sequencer {
@@ -60,12 +61,12 @@ class Sequencer {
     double start;
     int gs;
   };
-  static constexpr int kQueue = 512;  // worst case: 12 tracks x (4 ratchets + flam) = 60 hits a step, a few steps of look-ahead
+  static constexpr int kQueue = 512;  // worst case: 16 tracks x (4 ratchets + flam) = 80 hits a step, a few steps of look-ahead
   static constexpr int kRecs = 16;
 
   void retime(double ratio);  // scale future (and current-step) times around now by `ratio`
   void scheduleStep(double nominalStart);
-  void push(double t, int track, int voice, float velocity, bool accent);
+  void push(double t, int track, int voice, float velocity, bool accent, int artic);
 
   float sr_ = 48000.0f;
   float bpm_ = 120.0f;

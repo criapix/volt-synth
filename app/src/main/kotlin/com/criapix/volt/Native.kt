@@ -40,13 +40,17 @@ object Native {
   /** A whole kit, normalized, indexed by drum param id. All or nothing; false when the queue is full. */
   external fun drumLoadKit(values: FloatArray): Boolean
   /** Plays a drum track now (pads, MIDI). velocity 0..1. */
-  external fun drumTrigger(track: Int, velocity: Float)
+  external fun drumTrigger(track: Int, velocity: Float, artic: Int)
   external fun drumPlay(on: Boolean)
   external fun drumBpm(bpm: Float)
   /** Which track's last hit [drumScope] returns. */
   external fun drumScopeTrack(track: Int)
   /** A pattern in the flat encoding of drums/pattern.h (DrumPattern.toInts()). atBarEnd: switch at the bar line, else now. */
   external fun drumPattern(data: IntArray, atBarEnd: Boolean): Boolean
+  /** A rhythm in the flat encoding of drums/style.h (Ritmo.toStyleInts()). atBarEnd: switch at the next bar line, else now. */
+  external fun drumStyle(data: IntArray, atBarEnd: Boolean): Boolean
+  /** An arranger command (ArrCmd). */
+  external fun drumArranger(command: Int)
   /** Fills 40 ints: playing, globalStep, stepPhase*1000, bpm*10, 12 track steps, 12 hit counters, 12 levels*1000. */
   external fun drumState(out: IntArray)
   /** The last hit of the scope track (up to 512 points); returns how many were written. */

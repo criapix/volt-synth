@@ -15,6 +15,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.criapix.volt.drums.ArrCmd
 import com.criapix.volt.drums.AssetDrumKits
 import com.criapix.volt.drums.DrumKitLibrary
 import com.criapix.volt.drums.DrumOut
@@ -55,10 +56,12 @@ private object NativeSynth : Synth {
 private object NativeDrums : DrumOut {
   override fun setParam(id: Int, normalized: Float) = Native.drumSetParam(id, normalized)
   override fun loadKit(values: FloatArray) = Native.drumLoadKit(values)
-  override fun trigger(track: Int, velocity: Float) = Native.drumTrigger(track, velocity)
+  override fun trigger(track: Int, velocity: Float, artic: Int) = Native.drumTrigger(track, velocity, artic)
   override fun play(on: Boolean) = Native.drumPlay(on)
   override fun bpm(v: Float) = Native.drumBpm(v)
   override fun pattern(data: IntArray, atBarEnd: Boolean) = Native.drumPattern(data, atBarEnd)
+  override fun style(data: IntArray, atBarEnd: Boolean) = Native.drumStyle(data, atBarEnd)
+  override fun arranger(command: Int) = Native.drumArranger(command)
   override fun state(out: IntArray) = Native.drumState(out)
   override fun scopeTrack(track: Int) = Native.drumScopeTrack(track)
   override fun scope(out: FloatArray) = Native.drumScope(out)
@@ -153,6 +156,14 @@ class MainActivity : ComponentActivity() {
             MidiAction.PREV -> model.step(-1)
             MidiAction.NEXT -> model.step(1)
             MidiAction.PANIC -> state.allNotesOff()
+            MidiAction.ARR_INTRO -> drums.command(ArrCmd.INTRO)
+            MidiAction.ARR_A -> drums.command(ArrCmd.A)
+            MidiAction.ARR_B -> drums.command(ArrCmd.B)
+            MidiAction.ARR_FILL -> drums.command(ArrCmd.FILL)
+            MidiAction.ARR_FINAL -> drums.command(ArrCmd.FINAL)
+            MidiAction.ARR_SYNC -> drums.command(ArrCmd.SYNC)
+            MidiAction.DRUM_PLAY -> drums.setPlaying(true)
+            MidiAction.DRUM_STOP -> drums.setPlaying(false)
           }
         }
       },

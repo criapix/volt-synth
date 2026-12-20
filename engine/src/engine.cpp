@@ -116,7 +116,7 @@ void Engine::handle(const Event& e) {
   switch (e.type) {
     case Event::NoteOn:
       flushFm();
-      if (e.b <= 0.0f) keyUp(e.a); else keyDown(e.a, e.b);
+      if (e.b <= 0.0f) keyUp(e.a); else { keyDown(e.a, e.b); drums_->noteStart(); }  // sync start (arranger design 5)
       break;
     case Event::NoteOff: keyUp(e.a); break;
     case Event::SetParam:
@@ -145,10 +145,11 @@ void Engine::handle(const Event& e) {
     case Event::DrumParam: drums_->setParam(e.a, e.b); break;
     case Event::DrumKitParam: drums_->kitParam(e.a, e.b); break;
     case Event::DrumKitCommit: drums_->kitCommit(); break;
-    case Event::DrumTrigger: drums_->trigger(e.a, clampf(e.b, 0.0f, 1.0f)); break;
+    case Event::DrumTrigger: drums_->trigger(e.a & 0xff, clampf(e.b, 0.0f, 1.0f), (e.a >> 8) & 3); break;
     case Event::DrumPlay: drums_->setPlaying(e.a != 0); break;
     case Event::DrumBpm: drums_->setBpm(e.b); break;
     case Event::DrumScope: drums_->setScopeTrack(e.a); break;
+    case Event::DrumArr: drums_->arranger(e.a); break;
     case Event::Sustain:
       sustain_ = e.b > 0.5f;
       if (!sustain_)

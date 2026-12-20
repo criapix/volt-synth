@@ -3,7 +3,7 @@ package com.criapix.volt.drums
 /** A drum voice model: its position in the engine's Model enum, its name and the labels of the p1..p8 it uses. */
 data class DrumModel(val index: Int, val name: String, val labels: List<String>)
 
-/** The 12 models in engine order (models.h). Labels come from the p1..p8 table there. */
+/** The 15 models in engine order (models.h). Labels come from the p1..p8 table there. */
 object DrumModels {
   val ALL = listOf(
     DrumModel(0, "808 bumbo", listOf("Tom (brilho)", "Queda de pitch", "Clique", "Drive")),
@@ -24,6 +24,10 @@ object DrumModels {
     ),
     DrumModel(10, "Caixa acústica", listOf("Tensão", "Esteira", "Decay da esteira", "Dureza", "Escovinha", "Aro", "Abafamento")),
     DrumModel(11, "Prato", listOf("Brilho", "Densidade", "Cúpula", "Ataque", "Escovinha", "Chimbal ↔ prato")),
+    // Arranger design 6.1. The models front finalizes these labels with models.h.
+    DrumModel(12, "Pandeiro", listOf("Tensão", "Platinela", "Abafamento", "Dedo ↔ palma")),
+    DrumModel(13, "Chocalho", listOf("Densidade", "Grão", "Cor", "Arrasto", "Raspado")),
+    DrumModel(14, "Cuíca", listOf("Altura", "Glissando", "Aspereza", "Formante")),
   )
 
   val NAMES: List<String> = ALL.map { it.name }

@@ -44,6 +44,8 @@ class Engine {
   bool postKit(const float* normalized, int count);
   // Any non-audio thread: a pattern in the flat encoding of drums/pattern.h (see DrumMachine::postPattern).
   bool postPattern(const int32_t* data, int n, bool atBarEnd) { return drums_->postPattern(data, n, atBarEnd); }
+  // Any non-audio thread: a rhythm in the flat encoding of drums/style.h (see DrumMachine::postStyle).
+  bool postStyle(const int32_t* data, int n, bool atBarEnd) { return drums_->postStyle(data, n, atBarEnd); }
   // Any thread.
   void drumState(int32_t* out) const { drums_->readState(out); }
   float drumPeak() const { return drums_->peak(); }

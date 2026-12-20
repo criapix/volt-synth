@@ -16,14 +16,14 @@ class DrumStateTest {
   private val out = FakeDrumOut()
 
   private fun kitText(name: String, vararg v: Pair<String, Float>) =
-    DrumKitCodec.encode(DrumKitFile(name = name, category = "Eletrônica", values = v.toMap()))
+    DrumKitCodec.encode(DrumKitFile(name = name, category = "EletrÃ´nica", values = v.toMap()))
 
   private fun library(vararg kits: Pair<String, String>) = DrumKitLibrary({ kits.toList() }, File(tmp.root, "kits"))
   private fun session() = File(tmp.root, "drums-session.json")
   private fun state(lib: DrumKitLibrary = library(), o: FakeDrumOut = out) = DrumState(p, o, lib, session())
 
   private fun lastPattern(o: FakeDrumOut = out) = o.patterns.last()
-  private fun stepOn(ints: IntArray, track: Int, step: Int) = ints[5 + track * 454 + 6 + step * 7] == 1
+  private fun stepOn(ints: IntArray, track: Int, step: Int) = ints[5 + track * 518 + 6 + step * 8] == 1
 
   @Test fun startsWithTheDefaultsAndTheDefaultBank() {
     val s = state()
@@ -43,8 +43,8 @@ class DrumStateTest {
     assertEquals(12f, s.real(tune.id), 1e-3f)
     assertTrue(s.kitDirty.value)
     val model = p["kick.model"]!!
-    s.set(model.id, 0.3f)  // 0..11 step: 3.3 -> 3 -> 3/11
-    assertEquals(3f / 11f, out.params.last().second, 1e-6f)
+    s.set(model.id, 0.3f)  // 0..14 step: 4.2 -> 4 -> 4/14
+    assertEquals(4f / 14f, out.params.last().second, 1e-6f)
     out.params.clear()
     s.set(-1, 0.5f); s.set(9999, 0.5f)
     assertTrue(out.params.isEmpty())
@@ -146,7 +146,7 @@ class DrumStateTest {
     s.setPlaying(false); assertFalse(s.playing.value)
     s.setRec(true); assertTrue(s.rec.value)
     s.selectTrack(5); assertEquals(5, s.selectedTrack.value); assertEquals(5, out.scopeTrack)
-    s.selectTrack(40); assertEquals(11, out.scopeTrack)
+    s.selectTrack(40); assertEquals(15, out.scopeTrack)
   }
 
   @Test fun padFiresTheVoiceAndDoesNotRecordWithoutRec() {
@@ -214,10 +214,15 @@ class DrumStateTest {
   @Test fun pollPublishesTheEngineState() {
     val s = state()
     out.engine[0] = 1; out.engine[1] = 7; out.engine[2] = 250; out.engine[3] = 1200
-    for (t in 0 until 12) { out.engine[4 + t] = t; out.engine[16 + t] = 100 + t; out.engine[28 + t] = t * 50 }
+    for (t in 0 until 16) { out.engine[4 + t] = t; out.engine[20 + t] = 100 + t; out.engine[36 + t] = t * 50 }
+    out.engine[52] = Parts.FILL_AB; out.engine[53] = Parts.B; out.engine[54] = 1; out.engine[55] = Parts.A
+    out.engine[56] = 3; out.engine[57] = Parts.B; out.engine[58] = 42
     val v = s.poll()
     assertTrue(v.playing); assertEquals(7, v.globalStep); assertEquals(0.25f, v.phase, 1e-6f)
-    assertEquals(3, v.steps[3]); assertEquals(111, v.hits[11]); assertEquals(0.5f, v.levels[10], 1e-6f)
+    assertEquals(3, v.steps[3]); assertEquals(15, v.steps[15]); assertEquals(111, v.hits[11]); assertEquals(115, v.hits[15])
+    assertEquals(0.5f, v.levels[10], 1e-6f); assertEquals(0.75f, v.levels[15], 1e-6f)
+    assertEquals(Parts.FILL_AB, v.part); assertEquals(Parts.B, v.pending); assertEquals(1, v.bar); assertEquals(Parts.A, v.variation)
+    assertTrue(v.introArmed); assertTrue(v.syncArmed); assertEquals(Parts.B, v.fillTarget); assertEquals(42, v.serial)
     assertEquals(v, s.view.value.let { it })
   }
 

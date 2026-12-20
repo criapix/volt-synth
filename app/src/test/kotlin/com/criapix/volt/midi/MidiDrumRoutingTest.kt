@@ -1,4 +1,4 @@
-package com.criapix.volt.midi
+﻿package com.criapix.volt.midi
 
 import com.criapix.volt.Params
 import com.criapix.volt.drums.DrumSink
@@ -19,7 +19,7 @@ class MidiDrumRoutingTest {
     override fun allNotesOff() { synthLog += "panic" }
   }
   private val drums = object : DrumSink {
-    override fun drumHit(track: Int, velocity: Float) { drumLog += "hit $track ${"%.2f".format(java.util.Locale.ROOT, velocity)}" }
+    override fun drumHit(track: Int, velocity: Float, artic: Int) { drumLog += "hit $track ${"%.2f".format(java.util.Locale.ROOT, velocity)}" }
   }
   private val params = Params.parse("filter.cutoff|20|20000|20000|exp\n")
   private val d = MidiDispatch(synth, params, drums = drums)
@@ -34,7 +34,7 @@ class MidiDrumRoutingTest {
   }
 
   @Test fun aNoteOutsideTheMapIsIgnored() {
-    send(0x99, 60, 100)
+    send(0x99, 65, 100)
     assertTrue(drumLog.isEmpty()); assertTrue(synthLog.isEmpty())
   }
 

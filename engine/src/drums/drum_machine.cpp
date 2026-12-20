@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstring>
 
-// The drum machine (design 3.1, 3.4, 3.6): pattern mailbox -> sequencer -> 12 voices
+// The drum machine (design 3.1, 3.4, 3.6): style/pattern mailbox -> arranger + sequencer -> 16 voices
 // (model -> era -> level -> pan) -> room send + dry mix -> bus -> volume. Everything is sized in the
 // constructor; render() never allocates, locks or blocks.
 namespace volt::drums {
@@ -23,6 +23,7 @@ struct Hit {
   int offset;
   float velocity;
   bool accent;
+  int artic;
 };
 
 inline int tp(int track, int param) { return trackParam(track, param); }
@@ -51,7 +52,9 @@ struct DrumMachine::Impl {
   Sequencer seq;
   DrumBus bus;
   PatternMailbox mailbox;
+  StyleMailbox styleBox;  // ARRANGER FRONT: rhythms from postStyle()
   float pad[kTracks];  // pending pad velocity, 0 = none
+  int padArtic[kTracks] = {};
 
   uint32_t hitSeed = 0;
   Hit hits[kMaxHits];
@@ -98,7 +101,11 @@ struct DrumMachine::Impl {
   void publishIdle() {
     state[1].store(-1, std::memory_order_relaxed);
     state[3].store(1200, std::memory_order_relaxed);
-    for (int t = 0; t < kTracks; ++t) state[4 + t].store(-1, std::memory_order_relaxed);
+    for (int t = 0; t < kTracks; ++t) state[kStSteps + t].store(-1, std::memory_order_relaxed);
+    state[kStPart].store(-1, std::memory_order_relaxed);
+    state[kStPending].store(-1, std::memory_order_relaxed);
+    state[kStVariation].store(kPartA, std::memory_order_relaxed);
+    state[kStFillTarget].store(-1, std::memory_order_relaxed);
   }
 
   void setSampleRate(float s) {
@@ -132,6 +139,7 @@ struct DrumMachine::Impl {
     for (int k = 0; k < kModelParams; ++k) hp.p[k] = value[tp(v, kTpP1 + k)];
     hp.velocity = h.velocity;
     hp.accent = h.accent;
+    hp.artic = h.artic;
     ++hitSeed;
     hp.seed = ((hitSeed * 2654435761u) ^ ((uint32_t)(v + 1) * 0x9E3779B9u)) | 1u;
     voices[v].trigger((int)value[tp(v, kTpModel)], hp);
@@ -141,7 +149,7 @@ struct DrumMachine::Impl {
       const float step = 1.0f / (kChokeSeconds * sr);
       if (step > fadeStep[kTrHatOpen]) fadeStep[kTrHatOpen] = step;
     }
-    state[16 + v].store(state[16 + v].load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+    state[kStHits + v].store(state[kStHits + v].load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
     if (v == scopeTrack) {
       for (auto& s : scope) s.store(0.0f, std::memory_order_relaxed);
       scopeOn = true;
@@ -162,12 +170,12 @@ struct DrumMachine::Impl {
     // (2) pad hits at offset 0, then (3) the sequencer's, in time order.
     int nh = 0;
     for (int v = 0; v < kTracks; ++v)
-      if (pad[v] > 0.0f) { hits[nh++] = {v, 0, pad[v], false}; pad[v] = 0.0f; }
+      if (pad[v] > 0.0f) { hits[nh++] = {v, 0, pad[v], false, padArtic[v]}; pad[v] = 0.0f; }
     const int ns = seq.advance(n, seqHits, Sequencer::kMaxHits);
     for (int i = 0; i < ns; ++i) {
       int v = seqHits[i].voice;
       v = v < 0 ? 0 : (v >= kTracks ? kTracks - 1 : v);
-      hits[nh++] = {v, seqHits[i].offset, seqHits[i].velocity, seqHits[i].accent};
+      hits[nh++] = {v, seqHits[i].offset, seqHits[i].velocity, seqHits[i].accent, seqHits[i].artic};
     }
 
     // Smooth the mix controls once per chunk (one pole), then ramp the gains across the chunk.
@@ -286,9 +294,9 @@ struct DrumMachine::Impl {
         if (p.tracks[t].kind == kDrumTrack && cur[p.tracks[t].voice] < 0) cur[p.tracks[t].voice] = seq.trackStep(t);
     }
     for (int t = 0; t < kTracks; ++t) {
-      state[4 + t].store(cur[t], std::memory_order_relaxed);
+      state[kStSteps + t].store(cur[t], std::memory_order_relaxed);
       int lv = (int)(env[t] * 1000.0f);
-      state[28 + t].store(lv < 0 ? 0 : (lv > 1000 ? 1000 : lv), std::memory_order_relaxed);
+      state[kStLevels + t].store(lv < 0 ? 0 : (lv > 1000 ? 1000 : lv), std::memory_order_relaxed);
     }
   }
 };
@@ -313,9 +321,23 @@ void DrumMachine::kitParam(int id, float n) {
 
 void DrumMachine::kitCommit() { impl_->commit(); }
 
-void DrumMachine::trigger(int track, float velocity) {
+void DrumMachine::trigger(int track, float velocity, int artic) {
   if (track < 0 || track >= kTracks || !(velocity > 0.0f)) return;
   impl_->pad[track] = velocity > 1.0f ? 1.0f : velocity;
+  impl_->padArtic[track] = artic < 0 ? 0 : (artic > 3 ? 3 : artic);
+}
+
+// ARRANGER FRONT: spine stubs. The arranger state machine (arranger design 5) replaces these.
+void DrumMachine::arranger(int command) { (void)command; }
+void DrumMachine::noteStart() {}
+
+bool DrumMachine::postStyle(const int32_t* data, int n, bool atBarEnd) {
+  std::lock_guard<std::mutex> lock(postMutex_);
+  StyleMsg& m = impl_->styleBox.back();
+  if (!decodeStyle(data, n, m.style)) return false;
+  m.atBarEnd = atBarEnd;
+  impl_->styleBox.publish();
+  return true;
 }
 
 void DrumMachine::setPlaying(bool on) { if (on) impl_->seq.start(); else impl_->seq.stop(); }

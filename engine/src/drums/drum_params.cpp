@@ -6,18 +6,21 @@
 
 namespace volt::drums {
 
-const char* const kTrackKeys[kTracks] = {"kick", "snare", "clap", "tomlo", "tommid", "tomhi", "hhc", "hho", "crash", "ride", "perc1", "perc2"};
+const char* const kTrackKeys[kTracks] = {"kick", "snare", "clap", "tomlo", "tommid", "tomhi", "hhc", "hho", "crash", "ride",
+                                           "perc1", "perc2", "perc3", "perc4", "perc5", "perc6"};
 
 namespace {
 
 // Defaults of the empty kit (an 808-like starting point; factory kits override everything).
 struct TrackDefaults { int model; float tune, decay; };
-const TrackDefaults kTrackDefaults[kTracks] = {
+const TrackDefaults kTrackDefaults[] = {
   {kKick808, 0, 0.5f}, {kSnareAnalog, 0, 0.25f}, {kClap, 0, 0.3f},
   {kTomAnalog, 0, 0.4f}, {kTomAnalog, 5, 0.35f}, {kTomAnalog, 10, 0.3f},
   {kMetal, 0, 0.06f}, {kMetal, 0, 0.5f}, {kCymbal, 0, 1.5f}, {kCymbal, 0, 1.2f},
   {kCowbell, 0, 0.2f}, {kRim, 0, 0.08f},
+  {kModalDrum, 7, 0.3f}, {kModalDrum, 14, 0.2f}, {kChocalho, 0, 0.12f}, {kFm, 0, 0.3f},
 };
+static_assert(sizeof(kTrackDefaults) / sizeof(kTrackDefaults[0]) == kTracks, "defaults for every track");
 
 const char* const kTrackParamNames[kTrackParams] = {"model", "level", "pan", "tune", "decay", "send", "era",
                                                     "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"};

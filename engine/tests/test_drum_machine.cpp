@@ -73,13 +73,13 @@ TEST(drum_machine_pad_sounds_and_counts_hits) {
   CHECK(probe::finite(x));
   int32_t s[kStateInts];
   r.e.drumState(s);
-  CHECK(s[16 + kTrKick] == 1);
-  CHECK(s[16 + kTrSnare] == 0);
-  CHECK(s[28 + kTrKick] > 0);
+  CHECK(s[kStHits + kTrKick] == 1);
+  CHECK(s[kStHits + kTrSnare] == 0);
+  CHECK(s[kStLevels + kTrKick] > 0);
   trig(r, kTrKick, 0.5f);
   r.play(0.05f);
   r.e.drumState(s);
-  CHECK(s[16 + kTrKick] == 2);
+  CHECK(s[kStHits + kTrKick] == 2);
   CHECK(r.e.drumPeak() >= 0.0f);
 }
 
@@ -93,7 +93,7 @@ TEST(drum_machine_pad_velocity_last_one_wins_and_fires_once) {
   renderDm(b, 4800, &bl);
   int32_t s[kStateInts];
   a.readState(s);
-  CHECK(s[16 + kTrKick] == 1);
+  CHECK(s[kStHits + kTrKick] == 1);
   CHECK(probe::peak(al) > 0.05);
   bool same = al.size() == bl.size();
   for (size_t i = 0; same && i < al.size(); ++i) if (al[i] != bl[i]) same = false;
@@ -114,7 +114,7 @@ TEST(drum_machine_sequencer_kick_onsets_fall_every_quarter_note) {
   for (size_t i = 1; i < o.size(); ++i) CHECK_NEAR(o[i] - o[i - 1], 24000, 16);
   int32_t s[kStateInts];
   r.e.drumState(s);
-  CHECK(s[16 + kTrKick] >= 5);
+  CHECK(s[kStHits + kTrKick] >= 5);
 }
 
 TEST(drum_machine_closed_hat_chokes_the_open_hat) {
@@ -263,7 +263,7 @@ TEST(drum_machine_read_state_is_coherent) {
   int32_t s[kStateInts];
   r.e.drumState(s);
   CHECK(s[0] == 0 && s[1] == -1 && s[3] == 1200);
-  for (int t = 0; t < kTracks; ++t) CHECK(s[4 + t] == -1);
+  for (int t = 0; t < kTracks; ++t) CHECK(s[kStSteps + t] == -1);
   CHECK(postPat(r, onePattern(kTrSnare, {2}), false));
   r.e.post({Event::DrumBpm, 0, 120.0f});
   r.e.post({Event::DrumPlay, 1, 0.0f});
@@ -273,9 +273,9 @@ TEST(drum_machine_read_state_is_coherent) {
   CHECK(s[1] == 2);
   CHECK(s[2] > 300 && s[2] < 500);
   CHECK(s[3] == 1200);
-  CHECK(s[4 + kTrKick] == -1);  // no pattern track on this voice
-  CHECK(s[4 + kTrSnare] == 2);
-  CHECK(s[16 + kTrSnare] == 1);  // step 2 fired once
+  CHECK(s[kStSteps + kTrKick] == -1);  // no pattern track on this voice
+  CHECK(s[kStSteps + kTrSnare] == 2);
+  CHECK(s[kStHits + kTrSnare] == 1);  // step 2 fired once
   r.e.post({Event::DrumBpm, 0, 90.0f});
   r.play(0.01f);
   r.e.drumState(s);
@@ -283,8 +283,8 @@ TEST(drum_machine_read_state_is_coherent) {
   r.e.post({Event::DrumPlay, 0, 0.0f});
   r.play(0.01f);
   r.e.drumState(s);
-  CHECK(s[0] == 0 && s[1] == -1 && s[4 + kTrSnare] == -1);
-  for (int t = 0; t < kTracks; ++t) CHECK(s[28 + t] >= 0 && s[28 + t] <= 1000);
+  CHECK(s[0] == 0 && s[1] == -1 && s[kStSteps + kTrSnare] == -1);
+  for (int t = 0; t < kTracks; ++t) CHECK(s[kStLevels + t] >= 0 && s[kStLevels + t] <= 1000);
 }
 
 TEST(drum_machine_arpeggiator_follows_the_drum_bpm_only_while_playing) {

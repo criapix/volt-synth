@@ -12,6 +12,15 @@ enum class MidiAction(val key: String, val label: String) {
   PREV("prev", "Preset anterior"),
   NEXT("next", "Próximo preset"),
   PANIC("panic", "Pânico"),
+  // Arranger (arranger design 8): a note, or a CC above 63, fires the command.
+  ARR_INTRO("arr.intro", "Ritmo: intro"),
+  ARR_A("arr.a", "Ritmo: A"),
+  ARR_B("arr.b", "Ritmo: B"),
+  ARR_FILL("arr.fill", "Ritmo: virada"),
+  ARR_FINAL("arr.final", "Ritmo: final"),
+  ARR_SYNC("arr.sync", "Ritmo: sync"),
+  DRUM_PLAY("drum.play", "Bateria: tocar"),
+  DRUM_STOP("drum.stop", "Bateria: parar"),
 }
 
 /** What a binding drives. Parameters are stored by their permanent name. */

@@ -1,4 +1,5 @@
 #include "drums/pattern.h"
+#include "drums/drum_params.h"
 
 namespace volt::drums {
 
@@ -7,25 +8,27 @@ int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 }  // namespace
 
 bool decodePattern(const int32_t* d, int n, Pattern& out) {
-  if (!d || n < kPatternHeaderInts || d[0] != kPatternVersion) return false;
+  if (!d || n < kPatternHeaderInts || (d[0] != 1 && d[0] != 2)) return false;
+  const int stepInts = d[0] == 1 ? kStepIntsV1 : kStepInts;
+  const int trackInts = kTrackHeaderInts + kMaxSteps * stepInts;
   const int tracks = clampi(d[4], 0, kMaxPatternTracks);
-  if (n < patternInts(tracks)) return false;
+  if (n < kPatternHeaderInts + tracks * trackInts) return false;
   out.length = (uint8_t)clampi(d[1], 1, kMaxSteps);
   out.stepsPerBeat = d[2] == 3 ? 3 : 4;
   out.swing = (uint8_t)clampi(d[3], 50, 75);
   out.trackCount = (uint8_t)tracks;
   for (int t = 0; t < tracks; ++t) {
-    const int32_t* h = d + kPatternHeaderInts + t * kTrackInts;
+    const int32_t* h = d + kPatternHeaderInts + t * trackInts;
     PatternTrack& tr = out.tracks[t];
     const bool known = h[0] == kDrumTrack;
     tr.kind = kDrumTrack;
-    tr.voice = (uint8_t)clampi(h[1], 0, 11);
+    tr.voice = (uint8_t)clampi(h[1], 0, kTracks - 1);
     tr.note = (uint8_t)clampi(h[2], 0, 127);
     tr.length = (uint8_t)clampi(h[3], 1, kMaxSteps);
     tr.mute = h[4] != 0;
     tr.solo = h[5] != 0;
     for (int s = 0; s < kMaxSteps; ++s) {
-      const int32_t* v = h + kTrackHeaderInts + s * kStepInts;
+      const int32_t* v = h + kTrackHeaderInts + s * stepInts;
       Step& st = tr.steps[s];
       st.on = known && v[0] != 0;
       st.velocity = (uint8_t)clampi(v[1], 1, 127);
@@ -34,6 +37,7 @@ bool decodePattern(const int32_t* d, int n, Pattern& out) {
       st.flam = v[4] != 0;
       st.probability = (uint8_t)clampi(v[5], 0, 100);
       st.micro = (int8_t)clampi(v[6], -50, 50);
+      st.artic = stepInts > 7 ? (uint8_t)clampi(v[7], 0, 3) : 0;
     }
   }
   return true;
@@ -48,7 +52,7 @@ int encodePattern(const Pattern& p, int32_t* out) {
     for (int s = 0; s < kMaxSteps; ++s) {
       int32_t* v = h + kTrackHeaderInts + s * kStepInts;
       const Step& st = tr.steps[s];
-      v[0] = st.on; v[1] = st.velocity; v[2] = st.accent; v[3] = st.ratchet; v[4] = st.flam; v[5] = st.probability; v[6] = st.micro;
+      v[0] = st.on; v[1] = st.velocity; v[2] = st.accent; v[3] = st.ratchet; v[4] = st.flam; v[5] = st.probability; v[6] = st.micro; v[7] = st.artic;
     }
   }
   return patternInts(p.trackCount);

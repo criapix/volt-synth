@@ -76,7 +76,7 @@ void Sequencer::retime(double ratio) {
   }
 }
 
-void Sequencer::push(double t, int track, int voice, float velocity, bool accent) {
+void Sequencer::push(double t, int track, int voice, float velocity, bool accent, int artic) {
   if (qn_ >= kQueue) return;  // kQueue covers the worst pattern; never allocate
   // Descending order: the new entry goes before every entry that is not later than it, so entries
   // with equal times keep their insertion order when popped from the back.
@@ -84,7 +84,7 @@ void Sequencer::push(double t, int track, int voice, float velocity, bool accent
   while (i < qn_ && q_[i].t > t) ++i;
   std::memmove(&q_[i + 1], &q_[i], sizeof(Queued) * (size_t)(qn_ - i));
   q_[i].t = t;
-  q_[i].h = SeqHit{track, voice, 0, velocity, accent};
+  q_[i].h = SeqHit{track, voice, 0, velocity, accent, artic};
   ++qn_;
 }
 
@@ -133,8 +133,8 @@ void Sequencer::scheduleStep(double nominalStart) {
     const double t0 = nominalStart + swingDelay + (double)micro / 100.0 * sps;
     const float vel = clampf((float)s.velocity, 0.0f, 127.0f) / 127.0f;
     const int r = std::min<int>(4, std::max<int>(1, s.ratchet));
-    if (s.flam) push(t0 - flam, t, tr.voice, vel * 0.5f, s.accent != 0);
-    for (int i = 0; i < r; ++i) push(t0 + (double)i * sps / (double)r, t, tr.voice, vel, s.accent != 0);
+    if (s.flam) push(t0 - flam, t, tr.voice, vel * 0.5f, s.accent != 0, s.artic);
+    for (int i = 0; i < r; ++i) push(t0 + (double)i * sps / (double)r, t, tr.voice, vel, s.accent != 0, s.artic);
   }
 
   ++idx_;

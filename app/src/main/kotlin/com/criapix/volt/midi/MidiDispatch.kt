@@ -158,10 +158,10 @@ class MidiDispatch(
   private fun drumNote(on: Boolean, note: Int, velocity: Int, ch: Int) {
     if (!on || velocity == 0) return  // note off: drum voices ring out on their own
     _activity.value = _activity.value + 1
-    val track = DrumTracks.trackForNote(note)
+    val hit = DrumTracks.hitForNote(note)
     _last.value = "Bateria $note · canal ${ch + 1} = $velocity"
-    log("MIDI bateria nota $note vel $velocity canal ${ch + 1}" + if (track == null) " (sem trilha)" else " -> trilha ${track + 1}")
-    if (track != null) drums?.drumHit(track, velocity / 127f)
+    log("MIDI bateria nota $note vel $velocity canal ${ch + 1}" + if (hit == null) " (sem trilha)" else " -> trilha ${hit.track + 1}")
+    if (hit != null) drums?.drumHit(hit.track, velocity / 127f, hit.artic)
   }
 
   private fun dense(): Boolean {

@@ -26,6 +26,9 @@ enum Model : int {
   kModalDrum,   // modal: membrane modes plus shell, excited by stick, mallet or brush (acoustic kick and toms)
   kModalSnare,  // modal: membrane plus snare wires (acoustic snare, brushes)
   kCymbal,      // modal/noise: dense inharmonic modes (acoustic hats, crash, ride with bell)
+  kPandeiro,    // modal skin + jingles (platinelas): arranger design 6.1
+  kChocalho,    // granular noise shaker: ganzá, caxixi, shaker, guiro
+  kCuica,       // friction drum: sine with pitch glide and a formant
   kModelCount
 };
 
@@ -55,6 +58,7 @@ struct HitParams {
   float p[8] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
   float velocity = 1.0f;  // 0..1: level and, where it makes sense, brightness
   bool accent = false;    // a little louder and brighter
+  int artic = 0;          // 0..3 articulation of the step (arranger design 6.2); pads and MIDI send 0 unless mapped
   uint32_t seed = 1;      // for the model's noise
 };
 

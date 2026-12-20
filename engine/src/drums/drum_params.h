@@ -5,16 +5,17 @@
 // a synth preset (postPatch, SynthState, PresetCodec, PanelTest) covers only the synth table, so
 // loading one never touches the kit, and a kit never touches the synth.
 //
-// Layout: 12 tracks x kTrackParams, then the kit-wide parameters (era, room, bus, volume).
+// Layout: 16 tracks x kTrackParams, then the kit-wide parameters (era, room, bus, volume).
 // Names are permanent (kit files use them): "<track>.<param>", e.g. "kick.tune", "room.size".
 namespace volt::drums {
 
-constexpr int kTracks = 12;
+constexpr int kTracks = 16;  // 10 drum tracks + P1..P6 percussion (arranger design 4)
 constexpr int kModelParams = 8;  // p1..p8, meaning depends on the model (see models.h)
 
 // Track order is fixed (design 3.1): the index is the track number - 1.
-enum Track : int { kTrKick, kTrSnare, kTrClap, kTrTomLo, kTrTomMid, kTrTomHi, kTrHatClosed, kTrHatOpen, kTrCrash, kTrRide, kTrPerc1, kTrPerc2 };
-extern const char* const kTrackKeys[kTracks];  // "kick", "snare", "clap", "tomlo", "tommid", "tomhi", "hhc", "hho", "crash", "ride", "perc1", "perc2"
+enum Track : int { kTrKick, kTrSnare, kTrClap, kTrTomLo, kTrTomMid, kTrTomHi, kTrHatClosed, kTrHatOpen, kTrCrash, kTrRide,
+                   kTrPerc1, kTrPerc2, kTrPerc3, kTrPerc4, kTrPerc5, kTrPerc6 };
+extern const char* const kTrackKeys[kTracks];  // "kick", "snare", "clap", "tomlo", "tommid", "tomhi", "hhc", "hho", "crash", "ride", "perc1" .. "perc6"
 
 // Per-track parameter offsets.
 enum TrackParam : int {

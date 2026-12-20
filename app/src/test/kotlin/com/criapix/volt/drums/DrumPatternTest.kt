@@ -10,42 +10,42 @@ import org.junit.Test
 class DrumPatternTest {
   @Test fun theGoldenPrefixMatchesTheEngineTest() {
     // engine/tests/test_drum_spine.cpp, drum_pattern_encode_decode_round_trip.
-    val steps0 = List(Pattern.MAX_STEPS) { i -> if (i == 0) Step(on = true, velocity = 127, accent = true, ratchet = 2, flam = true, probability = 50, micro = -25) else Step() }
+    val steps0 = List(Pattern.MAX_STEPS) { i -> if (i == 0) Step(on = true, velocity = 127, accent = true, ratchet = 2, flam = true, probability = 50, micro = -25, artic = 2) else Step() }
     val p = Pattern(
       length = 12, stepsPerBeat = 3, swing = 60,
       tracks = listOf(Track(voice = 0, length = 16, steps = steps0), Track(voice = 6, length = 12, mute = true)),
     )
     val v = p.toInts()
-    assertEquals(5 + 2 * 454, v.size)
+    assertEquals(5 + 2 * 518, v.size)
     assertArrayEquals(
-      intArrayOf(1, 12, 3, 60, 2, 0, 0, 60, 16, 0, 0, 1, 127, 1, 2, 1, 50, -25),
-      v.copyOfRange(0, 18),
+      intArrayOf(2, 12, 3, 60, 2, 0, 0, 60, 16, 0, 0, 1, 127, 1, 2, 1, 50, -25, 2, 0, 100),
+      v.copyOfRange(0, 21),
     )
-    // the second track's header starts at 5 + 454
-    assertArrayEquals(intArrayOf(0, 6, 60, 12, 1, 0), v.copyOfRange(459, 465))
+    // the second track's header starts at 5 + 518
+    assertArrayEquals(intArrayOf(0, 6, 60, 12, 1, 0), v.copyOfRange(523, 529))
   }
 
-  @Test fun emptyHasTwelveDrumTracksOf64Steps() {
+  @Test fun emptyHasSixteenDrumTracksOf64Steps() {
     val e = Pattern.empty()
-    assertEquals(12, e.tracks.size)
-    assertEquals(List(12) { it }, e.tracks.map { it.voice })
+    assertEquals(16, e.tracks.size)
+    assertEquals(List(16) { it }, e.tracks.map { it.voice })
     assertTrue(e.tracks.all { it.steps.size == 64 && it.steps.none { s -> s.on } })
-    assertEquals(5 + 12 * 454, e.toInts().size)
+    assertEquals(5 + 16 * 518, e.toInts().size)
   }
 
   @Test fun clampedBringsEveryFieldIntoRange() {
     val wild = Pattern(
       length = 999, stepsPerBeat = 7, swing = 10,
-      tracks = listOf(Track(voice = 40, length = 0, steps = listOf(Step(velocity = 500, ratchet = 9, probability = -3, micro = 80)))),
+      tracks = listOf(Track(voice = 40, length = 0, steps = listOf(Step(velocity = 500, ratchet = 9, probability = -3, micro = 80, artic = 7)))),
     ).clamped()
     assertEquals(64, wild.length)
     assertEquals(4, wild.stepsPerBeat)
     assertEquals(50, wild.swing)
     val t = wild.tracks[0]
-    assertEquals(11, t.voice)
+    assertEquals(15, t.voice)
     assertEquals(1, t.length)
     assertEquals(64, t.steps.size)
-    assertEquals(Step(velocity = 127, ratchet = 4, probability = 0, micro = 50), t.steps[0])
+    assertEquals(Step(velocity = 127, ratchet = 4, probability = 0, micro = 50, artic = 3), t.steps[0])
     assertEquals(3, Pattern(stepsPerBeat = 3).clamped().stepsPerBeat)
     assertEquals(75, Pattern(swing = 99).clamped().swing)
     assertEquals(16, Pattern(tracks = List(20) { Track(it % 12) }).clamped().tracks.size)

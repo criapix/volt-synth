@@ -8,8 +8,9 @@ import org.junit.Test
 class DrumTablesTest {
   private val p = TestDrumParams.params
 
-  @Test fun theTableHasTwelveTracksAndTheGlobals() {
-    assertEquals(12 * 15 + 18, p.all.size)
+  @Test fun theTableHasSixteenTracksAndTheGlobals() {
+    assertEquals(16 * 15 + 18, p.all.size)
+    assertEquals(258, p.all.size)
     assertEquals("kick.model", p.all[0].name)
     assertEquals("drum.volume", p.all.last().name)
   }
@@ -35,11 +36,11 @@ class DrumTablesTest {
     assertEquals("Caixa acústica", DrumModels.of(10).name)
     assertEquals(4, DrumModels.of(0).labels.size)
     assertEquals(8, DrumModels.of(8).labels.size)
-    assertEquals(DrumModels.of(11), DrumModels.of(99))
+    assertEquals(DrumModels.of(14), DrumModels.of(99))
   }
 
   @Test fun gmMapMatchesTheDesign() {
-    val notes = listOf(36, 38, 39, 41, 45, 48, 42, 46, 49, 51, 56, 54)
+    val notes = listOf(36, 38, 39, 41, 45, 48, 42, 46, 49, 51, 56, 54, 63, 60, 70, 67)
     notes.forEachIndexed { t, n ->
       assertEquals(n, DrumTracks.noteForTrack(t))
       assertEquals(t, DrumTracks.trackForNote(n))
@@ -47,13 +48,16 @@ class DrumTablesTest {
     assertEquals(0, DrumTracks.trackForNote(35))
     assertEquals(1, DrumTracks.trackForNote(40))
     assertEquals(11, DrumTracks.trackForNote(75))
-    assertNull(DrumTracks.trackForNote(60))
+    assertNull(DrumTracks.trackForNote(65))
+    assertEquals(DrumHit(12, 1), DrumTracks.hitForNote(62))
+    assertEquals(DrumHit(15, 1), DrumTracks.hitForNote(68))
     assertNotNull(DrumTracks.trackForNote(44))
   }
 
   @Test fun labelsAndFamilies() {
-    assertEquals(12, DrumTracks.LABELS.size)
-    assertEquals(12, DrumTracks.SHORT.size)
+    assertEquals(16, DrumTracks.LABELS.size)
+    assertEquals(16, DrumTracks.SHORT.size)
+    assertEquals(16, DrumTracks.KEYS.size)
     assertEquals(DrumFamily.GRAVES, DrumTracks.family(0))
     assertEquals(DrumFamily.GRAVES, DrumTracks.family(5))
     assertEquals(DrumFamily.CAIXA, DrumTracks.family(1))
@@ -61,5 +65,6 @@ class DrumTablesTest {
     assertEquals(DrumFamily.METAIS, DrumTracks.family(6))
     assertEquals(DrumFamily.METAIS, DrumTracks.family(9))
     assertEquals(DrumFamily.PERC, DrumTracks.family(11))
+    assertEquals(DrumFamily.PERC, DrumTracks.family(15))
   }
 }

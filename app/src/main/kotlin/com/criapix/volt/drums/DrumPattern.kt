@@ -12,14 +12,15 @@ data class Step(
   val flam: Boolean = false,   // a grace hit 20 ms before, at half the velocity
   val probability: Int = 100,  // 0..100 %
   val micro: Int = 0,          // -50..+50 % of a step
+  val artic: Int = 0,          // 0..3 articulation, meaning per model (arranger design 6.2)
 ) {
   fun clamped() = copy(
     velocity = velocity.coerceIn(1, 127), ratchet = ratchet.coerceIn(1, 4),
-    probability = probability.coerceIn(0, 100), micro = micro.coerceIn(-50, 50),
+    probability = probability.coerceIn(0, 100), micro = micro.coerceIn(-50, 50), artic = artic.coerceIn(0, 3),
   )
 }
 
-/** A drum track of a pattern: [voice] is the drum track 0..11. [steps] always holds [Pattern.MAX_STEPS] steps. */
+/** A drum track of a pattern: [voice] is the drum track 0..15. [steps] always holds [Pattern.MAX_STEPS] steps. */
 @Serializable
 data class Track(
   val voice: Int,
@@ -45,9 +46,10 @@ data class Pattern(
   companion object {
     const val MAX_STEPS = 64
     const val MAX_TRACKS = 16
-    const val VERSION = 1
+    const val VERSION = 2
+    const val STEP_INTS = 8
 
-    /** An empty bar with the 12 drum tracks. */
+    /** An empty bar with the 16 drum tracks. */
     fun empty() = Pattern(tracks = List(DrumTracks.COUNT) { Track(voice = it) })
   }
 
@@ -58,10 +60,10 @@ data class Pattern(
     tracks = tracks.take(MAX_TRACKS).map { it.clamped() },
   )
 
-  /** The flat int encoding of drums/pattern.h (what [DrumOut.pattern] takes). */
+  /** The flat int encoding of drums/pattern.h, version 2 (what [DrumOut.pattern] takes and [Ritmo.toStyleInts] embeds). */
   fun toInts(): IntArray {
     val p = clamped()
-    val out = IntArray(5 + p.tracks.size * (6 + MAX_STEPS * 7))
+    val out = IntArray(5 + p.tracks.size * (6 + MAX_STEPS * STEP_INTS))
     var i = 0
     out[i++] = VERSION; out[i++] = p.length; out[i++] = p.stepsPerBeat; out[i++] = p.swing; out[i++] = p.tracks.size
     for (t in p.tracks) {
@@ -79,6 +81,7 @@ data class Pattern(
         out[i++] = if (s.flam) 1 else 0
         out[i++] = s.probability
         out[i++] = s.micro
+        out[i++] = s.artic
       }
     }
     return out

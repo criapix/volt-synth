@@ -41,6 +41,8 @@ add_library(volt_engine STATIC
   src/fm/fm_block.cpp
   src/drums/drum_params.cpp
   src/drums/pattern.cpp
+  src/drums/style.cpp
+  src/drums/arranger.cpp
   src/drums/sequencer.cpp
   src/drums/bus.cpp
   src/drums/drum_machine.cpp

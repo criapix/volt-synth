@@ -1,0 +1,67 @@
+# Passos = 16: um compasso de 16 semicolcheias (dois compassos 2/4 em semicolcheias; a pulsação cai nos passos 0, 4, 8, 12). Baião: zabumba com pele no 1 e bacalhau (t), triângulo aberto/fechado em semicolcheias; B com pandeiro e aro.
+nome = Baião
+categoria = Brasil
+bpm = 98
+compasso = 2/4
+passos = 16
+batida = 4
+swing = 50
+kit = 10-latino
+P1 = zabumba
+P2 = triangulo
+P3 = caxixi
+P4 = pandeiro
+
+[INTRO]
+BUM  ................|X...X...X...X...
+P1   ................|X..tX.t.X..tX.t.
+P2   x.xmx.xmx.xmx.xm|x.xmx.xmx.xmx.xm
+P3   ................|xmxmxmxmxmxmxmxm
+
+[A]
+BUM  X...X...X...X...
+P1   X..tX.t.X..tX.t.
+P2   x.xmx.xmx.xmx.xm
+P3   xmxmxmxmxmxmxmxm
+
+[B]
+BUM  X...X...X...X...
+CX   ....m.m.....m.m.
+P1   X..tX.txX..tX.tx
+P2   x.xmxmxmx.xmxmxm
+P3   xmxmxmxmxmxmxmxm
+P4   x.smxsmsx.smxsms
+
+[AA]
+BUM  X...X...........
+P1   X..tX.t.X..tX.tt
+P2   x.xmx.xmxxmxxxmx
+P3   xmxmxmxmxmxmxmxm
+
+[AB]
+BUM  X...X...........
+P1   X..tX.t.XtXtXXXX
+P2   x.xmx.xmxxxxxxxx
+P3   xmxmxmxmxmxmxmxm
+
+[BA]
+BUM  X...X...........
+CX   ....m.m.........
+P1   X..tX.txX..t....
+P2   x.xmxmxmx.xm....
+P3   xmxmxmxm........
+P4   x.smxsms........
+
+[BB]
+BUM  X...X...........
+CX   ....m.m.m.m.mmmm
+P1   X..tX.txXtXtXXtX
+P2   x.xmxmxm........
+P3   xmxmxmxm........
+P4   x.smxsmsxsxsxsxs
+
+[FINAL]
+BUM  X...X...X...X...|X...............
+P1   X..tX.t.X..tX.t.|X...............
+P2   x.xmx.xmx.xmx.xm|x...............
+P3   xmxmxmxmxmxmxmxm|................

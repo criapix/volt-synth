@@ -52,7 +52,7 @@ struct DrumMachine::Impl {
   Sequencer seq;
   DrumBus bus;
   PatternMailbox mailbox;
-  StyleMailbox styleBox;  // ARRANGER FRONT: rhythms from postStyle()
+  StyleMailbox styleBox;  // rhythms from postStyle()
   float pad[kTracks];  // pending pad velocity, 0 = none
   int padArtic[kTracks] = {};
 
@@ -159,13 +159,25 @@ struct DrumMachine::Impl {
     bus.hit(h.offset);
   }
 
-  // Renders n <= kMaxChunk samples into l/r (overwrites). Returns the peak of the output.
-  float renderChunk(float* l, float* r, int n) {
-    // (1) newest pattern from the producer.
+  // The newest pattern / rhythm from the producer, if any. Also called before a command, so a command that
+  // follows a post in the same block sees the new rhythm (e.g. SYNC or INTRO right after loading it).
+  void pull() {
     if (const PatternMsg* m = mailbox.take()) {
       if (m->atBarEnd || seq.hasQueued()) seq.queuePattern(m->pattern);  // a pending switch takes the edit
       else seq.setPattern(m->pattern);
     }
+    if (const StyleMsg* m = styleBox.take()) {
+      // A rhythm change (atBarEnd) waits for the bar line, keeping the variation; an edit replaces the style now,
+      // keeping part and position, unless a switch is pending: then the edit replaces the pending style.
+      if (m->atBarEnd || seq.hasQueued()) seq.queueStyle(m->style);
+      else seq.setStyle(m->style);
+    }
+  }
+
+  // Renders n <= kMaxChunk samples into l/r (overwrites). Returns the peak of the output.
+  float renderChunk(float* l, float* r, int n) {
+    // (1) newest pattern / rhythm from the producer.
+    pull();
 
     // (2) pad hits at offset 0, then (3) the sequencer's, in time order.
     int nh = 0;
@@ -219,6 +231,7 @@ struct DrumMachine::Impl {
           }
         }
         const float ax = std::fabs(x);
+        if (ax == 0.0f && env[v] == 0.0f) continue;  // a silent voice with nothing left to follow
         env[v] = ax > env[v] ? ax : env[v] * rel;
         if (v == scopeTrack) sx = x;
         if (ax != 0.0f) {
@@ -286,6 +299,14 @@ struct DrumMachine::Impl {
     state[1].store(seq.globalStep(), std::memory_order_relaxed);
     state[2].store(playing ? (int32_t)(seq.stepPhase() * 1000.0f) : 0, std::memory_order_relaxed);
     state[3].store((int32_t)std::lround(seq.bpm() * 10.0f), std::memory_order_relaxed);
+    const Arranger& ar = seq.arranger();
+    state[kStPart].store(seq.part(), std::memory_order_relaxed);  // what sounds, not what is scheduled ahead
+    state[kStPending].store(playing ? ar.pending() : -1, std::memory_order_relaxed);
+    state[kStBar].store(seq.bar(), std::memory_order_relaxed);
+    state[kStVariation].store(ar.variation(), std::memory_order_relaxed);
+    state[kStArmed].store(ar.armed(), std::memory_order_relaxed);
+    state[kStFillTarget].store(playing ? ar.fillTarget() : -1, std::memory_order_relaxed);
+    state[kStSerial].store(seq.style().serial, std::memory_order_relaxed);
     int cur[kTracks];
     for (int t = 0; t < kTracks; ++t) cur[t] = -1;
     if (playing) {
@@ -327,9 +348,17 @@ void DrumMachine::trigger(int track, float velocity, int artic) {
   impl_->padArtic[track] = artic < 0 ? 0 : (artic > 3 ? 3 : artic);
 }
 
-// ARRANGER FRONT: spine stubs. The arranger state machine (arranger design 5) replaces these.
-void DrumMachine::arranger(int command) { (void)command; }
-void DrumMachine::noteStart() {}
+void DrumMachine::arranger(int command) {
+  impl_->pull();
+  impl_->seq.arranger().command(command, impl_->seq.playing());
+}
+
+void DrumMachine::noteStart() {
+  impl_->pull();
+  Sequencer& s = impl_->seq;
+  if (s.playing() || !s.arranger().syncArmed()) return;
+  setPlaying(true);  // the first step's hits land at offset 0 of this block's render: the same block as the note
+}
 
 bool DrumMachine::postStyle(const int32_t* data, int n, bool atBarEnd) {
   std::lock_guard<std::mutex> lock(postMutex_);
@@ -340,7 +369,15 @@ bool DrumMachine::postStyle(const int32_t* data, int n, bool atBarEnd) {
   return true;
 }
 
-void DrumMachine::setPlaying(bool on) { if (on) impl_->seq.start(); else impl_->seq.stop(); }
+void DrumMachine::setPlaying(bool on) {
+  impl_->pull();
+  if (on) {
+    impl_->seq.arranger().disarmSync();  // a start of any kind uses the sync arm up
+    impl_->seq.start();
+  } else {
+    impl_->seq.stop();
+  }
+}
 
 void DrumMachine::setBpm(float bpm) { if (std::isfinite(bpm)) impl_->seq.setBpm(bpm); }
 

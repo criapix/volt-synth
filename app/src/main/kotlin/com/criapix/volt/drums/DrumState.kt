@@ -79,17 +79,28 @@ private data class DrumSessionFile(
   val kitId: String? = null,
   val kitDirty: Boolean = false,
   val kit: DrumKitFile,
+  /** 1.2.0 only: the old pattern bank. Read once for the migration; never written again. */
   val bank: List<Pattern> = emptyList(),
   val patternIndex: Int = 0,
   val bpm: Float = DrumState.DEFAULT_BPM,
+  // 1.3.0
+  val ritmoId: String? = null,
+  val ritmo: Ritmo? = null,
+  val variation: Int = Parts.A,
+  val kitLock: Boolean = false,
+  val editPart: Int = Parts.A,
+  val follow: Boolean = true,
+  val showPerc: Boolean = false,
+  val migrated: Boolean = false,
 )
 
 /**
- * The drum machine's state: kit parameters (normalized 0..1, as the engine plays them), the 16-pattern bank,
- * transport, REC and the engine's live state. Every change goes through here, so the screen shows what is heard.
+ * The drum machine's state: kit parameters (normalized 0..1, as the engine plays them), the loaded rhythm and
+ * its arranger, transport, REC and the engine's live state. Every change goes through here, so the screen shows
+ * what is heard.
  *
  * Threading: everything runs on the UI thread, except [drumHit] (MIDI thread, no state touched).
- * Engine calls that fail because the engine queue is full (kit, pattern) are retried by the next [poll].
+ * Engine calls that fail because the engine queue is full (kit, style) are retried by the next [poll].
  */
 class DrumState(
   val params: Params,
@@ -98,13 +109,18 @@ class DrumState(
   private val sessionFile: File,
   private val log: (String) -> Unit = {},
   private val clock: () -> Long = System::nanoTime,
+  private val ritmoLibrary: RitmoLibrary = RitmoLibrary({ emptyList() }, File(sessionFile.absoluteFile.parentFile, "ritmos/user"), log),
+  private val percussion: Percussion = Percussion.EMPTY,
 ) : DrumSink {
   companion object {
     const val DEFAULT_BPM = 100f
     const val MIN_BPM = 40f
     const val MAX_BPM = 240f
     const val BANK_SIZE = DefaultBank.SIZE
-    private val sessionJson = Json { ignoreUnknownKeys = true }
+    /** The factory rhythm loaded when there is no session. */
+    const val DEFAULT_RITMO = "factory:rock-pop/rock"
+    private const val TRANSPORT_GRACE_NANOS = 400_000_000L
+    private val sessionJson = Json { ignoreUnknownKeys = true }  // defaults stay out of the file: a rhythm is mostly empty steps
   }
 
   init {
@@ -114,24 +130,37 @@ class DrumState(
   private val flows = params.all.map { MutableStateFlow(it.toNorm(it.def)) }
   private val _kit = MutableStateFlow<DrumKitRef?>(null)
   private val _kitDirty = MutableStateFlow(false)
-  private val _bank = MutableStateFlow(DefaultBank.patterns())
-  private val _patternIndex = MutableStateFlow(0)
-  private val _pattern = MutableStateFlow(_bank.value[0])
+  private val _pattern = MutableStateFlow(DefaultBank.patterns()[0])
   private val _bpm = MutableStateFlow(DEFAULT_BPM)
   private val _playing = MutableStateFlow(false)
   private val _rec = MutableStateFlow(false)
   private val _selected = MutableStateFlow(0)
   private val _view = MutableStateFlow(EngineView.STOPPED)
 
+  private val _ritmo = MutableStateFlow<Ritmo?>(null)
+  private val _ritmoRef = MutableStateFlow<RitmoRef?>(null)
+  private val _editPart = MutableStateFlow(Parts.A)
+  private val _follow = MutableStateFlow(true)
+  private val _kitLock = MutableStateFlow(false)
+  private val _showPerc = MutableStateFlow(false)
+
   private val stateBuf = IntArray(EngineView.STATE_INTS)
   private var lastView = EngineView.STOPPED
   private var kitPending = false
-  private var patternPending: Boolean? = null  // atBarEnd of the pattern send that must be retried
-  // A pattern was selected while playing and the engine has not switched to it yet (it switches at the bar
-  // line). Until it does, edits of the selected pattern go as bar-end sends too, so they update the queued
-  // pattern instead of replacing the one still playing (and a later bar-end message cannot undo them).
-  private var switchQueued = false
+  private var stylePending: Boolean? = null  // atBarEnd of the style send that must be retried
+  private var serialCounter = 0
+  // A rhythm switch was posted for the bar line (serial of the latest bar-end post). Until the engine reports that
+  // serial, edits go as bar-end posts too, so they update the queued style instead of replacing the playing one
+  // (and a later bar-end message cannot undo them).
+  private var queuedSerial: Int? = null
+  private var ritmoDirty = false  // the loaded user rhythm has edits not yet in its file
+  private var variationSeen = Parts.A
+  private var transportWanted: Boolean? = null  // ▶/■ asked, the engine has not confirmed yet
+  private var transportDeadline = 0L
   private var lastPollNanos = 0L
+
+  private class Saved(val values: FloatArray, val kit: DrumKitRef?, val kitDirty: Boolean, val bpm: Float, val playing: Boolean)
+  private var saved: Saved? = null  // what a preview must restore
 
   // ---- kit parameters ----
 
@@ -201,40 +230,96 @@ class DrumState(
   }
 
   // ---- rhythms and the arranger (arranger design 5, 8, 9) ----
-  // SPINE CONTRACT: the UI codes against these signatures; the Kotlin core front implements them
-  // (the bodies below are placeholders). Keep the names and meanings; add members if needed.
-
-  private val _ritmo = MutableStateFlow<Ritmo?>(null)
-  private val _ritmoRef = MutableStateFlow<RitmoRef?>(null)
-  private val _editPart = MutableStateFlow(Parts.A)
-  private val _follow = MutableStateFlow(true)
-  private val _kitLock = MutableStateFlow(false)
-  private val _showPerc = MutableStateFlow(false)
 
   /** The loaded rhythm, with the user's edits (null: none loaded yet). */
   val ritmo: StateFlow<Ritmo?> = _ritmo
-  /** The picker entry of the loaded rhythm (a copy-on-edit moves it to the user's copy). */
+  /** The picker entry of the loaded rhythm (a copy-on-edit moves it to the user's copy); null for an unsaved one. */
   val ritmoRef: StateFlow<RitmoRef?> = _ritmoRef
   /** Every rhythm: factory (by category, in [RitmoCategories] order) then the user's ([RitmoCategories.MINE]). */
-  fun ritmos(): List<RitmoRef> = emptyList()
+  fun ritmos(): List<RitmoRef> = ritmoLibrary.all()
+
+  /** The articulation labels of the percussion sound on P[slot+1] of the loaded rhythm, if known. */
+  fun articLabels(track: Int): List<String>? {
+    val name = _ritmo.value?.perc?.getOrNull(track - DrumTracks.PERC_FIRST) ?: return null
+    return percussion.articLabels(name)
+  }
+
   /** Loads a rhythm: its parts into the engine (at the next bar line while playing), its BPM, its kit (unless
    *  [kitLock]) and its percussion P1..P6. False when it cannot be read. */
-  fun selectRitmo(id: String): Boolean = false
+  fun selectRitmo(id: String): Boolean {
+    stopPreview()
+    val r = try { ritmoLibrary.read(id) } catch (e: Exception) { log("RITMO não carregou $id: ${e.message}"); return false }
+    flushRitmo()
+    loadRitmo(r, ritmoLibrary.ref(id), loadKit = true, applyBpm = true)
+    return true
+  }
+
   /** Long-press preview in the picker: plays part A of [id] (its kit and percussion) without selecting it. */
-  fun previewRitmo(id: String) {}
+  fun previewRitmo(id: String) {
+    val r = try { ritmoLibrary.read(id) } catch (e: Exception) { log("RITMO prévia falhou $id: ${e.message}"); return }
+    if (saved == null) saved = Saved(snapshot(), _kit.value, _kitDirty.value, _bpm.value, _playing.value)
+    applySound(r, loadKit = true)
+    out.bpm(r.bpm)
+    out.play(false)
+    out.style(r.toStyleInts(++serialCounter), false)
+    out.arranger(ArrCmd.A)
+    out.play(true)
+    expectTransport(true)
+  }
+
   /** Ends the preview and restores the selected rhythm, kit and transport. */
-  fun stopPreview() {}
+  fun stopPreview() {
+    val s = saved ?: return
+    saved = null
+    out.play(false)
+    applyKit(s.values)
+    _kit.value = s.kit
+    _kitDirty.value = s.kitDirty
+    out.bpm(s.bpm)
+    sendStyle(atBarEnd = false)
+    if (s.playing) out.play(true)
+    expectTransport(s.playing)
+  }
+
   /** User rhythms only. */
-  fun renameRitmo(id: String, name: String): RitmoRef? = null
-  fun deleteRitmo(id: String) {}
+  fun renameRitmo(id: String, name: String): RitmoRef? {
+    if (!id.startsWith(RitmoLibrary.USER)) return null
+    if (id == _ritmoRef.value?.id) flushRitmo()
+    val ref = ritmoLibrary.rename(id, name) ?: return null
+    if (id == _ritmoRef.value?.id) {
+      _ritmoRef.value = ref
+      _ritmo.value = _ritmo.value?.copy(name = ref.name)
+    }
+    return ref
+  }
+
+  fun deleteRitmo(id: String) {
+    if (!id.startsWith(RitmoLibrary.USER)) return
+    ritmoLibrary.delete(id)
+    if (id == _ritmoRef.value?.id) { _ritmoRef.value = null; ritmoDirty = false }  // stays loaded, unsaved
+  }
+
   /** The rhythm in the text notation (arranger design 7.1), for sharing. */
-  fun exportRitmo(id: String): String = ""
+  fun exportRitmo(id: String): String {
+    if (id == _ritmoRef.value?.id) _ritmo.value?.let { return RitmoText.format(it) }
+    return try { ritmoLibrary.exportText(id) } catch (e: Exception) { log("RITMO não exportou $id: ${e.message}"); "" }
+  }
+
   /** Adds a user rhythm from the text notation; the failure message is in Portuguese, for the screen. */
-  fun importRitmo(text: String): Result<RitmoRef> = Result.failure(IllegalStateException("não implementado"))
+  fun importRitmo(text: String): Result<RitmoRef> = try {
+    Result.success(ritmoLibrary.importText(text))
+  } catch (e: RitmoParseException) {
+    Result.failure(e)
+  } catch (e: Exception) {
+    Result.failure(IllegalStateException("Não foi possível importar o ritmo: ${e.message}"))
+  }
 
   /** The part the grid edits ([Parts]); [pattern] is that part (an empty bar when the part is empty). */
   val editPart: StateFlow<Int> = _editPart
-  fun setEditPart(p: Int) { _editPart.value = p.coerceIn(0, Parts.COUNT - 1) }
+  fun setEditPart(p: Int) {
+    _editPart.value = p.coerceIn(0, Parts.COUNT - 1)
+    syncPattern()
+  }
   /** "seguir": while playing, [editPart] follows the part that sounds. */
   val follow: StateFlow<Boolean> = _follow
   fun setFollow(on: Boolean) { _follow.value = on }
@@ -250,23 +335,44 @@ class DrumState(
   val showPerc: StateFlow<Boolean> = _showPerc
   fun setShowPerc(on: Boolean) { _showPerc.value = on }
 
-  // ---- patterns ----
+  private fun libraryKitId(id: String) = if (id.startsWith(DrumKitLibrary.FACTORY) || id.startsWith(DrumKitLibrary.USER)) id else DrumKitLibrary.FACTORY + id
 
-  /** The 16 patterns of the bank. */
-  val bank: StateFlow<List<Pattern>> = _bank
-  /** The selected pattern's slot, 0..15. */
-  val patternIndex: StateFlow<Int> = _patternIndex
-  /** The selected pattern (always equal to `bank[patternIndex]`). */
-  val pattern: StateFlow<Pattern> = _pattern
-
-  /** Selects slot [i]; the engine switches at the end of the bar (at once when stopped). */
-  fun selectPattern(i: Int) {
-    val idx = i.coerceIn(0, BANK_SIZE - 1)
-    _patternIndex.value = idx
-    _pattern.value = _bank.value[idx]
-    if (_playing.value) switchQueued = true
-    sendPattern(atBarEnd = true)
+  /** Applies the sound of [r]: its kit (when [loadKit] and the lock is open) and its percussion, in one engine load. */
+  private fun applySound(r: Ritmo, loadKit: Boolean) {
+    var values: FloatArray? = null
+    var kitRef: DrumKitRef? = null
+    if (loadKit && !_kitLock.value && r.kitId != null) {
+      val id = libraryKitId(r.kitId)
+      try {
+        val file = library.read(id)
+        values = DrumKitCodec.toValues(file, params, log)
+        kitRef = library.all().firstOrNull { it.id == id } ?: DrumKitRef(id, file.name, file.category)
+      } catch (e: Exception) { log("KIT do ritmo não carregou ${r.kitId}: ${e.message}") }
+    }
+    if (r.perc.any { it != null }) {
+      val v = values ?: snapshot()
+      r.perc.forEachIndexed { i, name -> if (name != null && !percussion.apply(v, i, name, params)) log("PERCUSSÃO som desconhecido: $name") }
+      values = v
+    }
+    if (values != null) applyKit(values)
+    if (kitRef != null) { _kit.value = kitRef; _kitDirty.value = false }
   }
+
+  private fun loadRitmo(r: Ritmo, ref: RitmoRef?, loadKit: Boolean, applyBpm: Boolean) {
+    _ritmo.value = r
+    _ritmoRef.value = ref
+    ritmoDirty = false
+    _editPart.value = if (r.has(Parts.A)) Parts.A else (0 until Parts.COUNT).firstOrNull { r.has(it) } ?: Parts.A
+    syncPattern()
+    applySound(r, loadKit)
+    if (applyBpm) setBpm(r.bpm)
+    sendStyle(atBarEnd = _playing.value)
+  }
+
+  // ---- patterns: the grid edits the edit part of the loaded rhythm ----
+
+  /** The edit part's pattern (an empty bar when the part is empty). */
+  val pattern: StateFlow<Pattern> = _pattern
 
   /** Flips a step on or off. */
   fun toggleStep(track: Int, step: Int) = editStep(track, step) { it.copy(on = !it.on) }
@@ -282,19 +388,28 @@ class DrumState(
   fun setMute(track: Int, on: Boolean) = editTrack(track) { it.copy(mute = on) }
   fun setSolo(track: Int, on: Boolean) = editTrack(track) { it.copy(solo = on) }
 
-  /** Sets the bar length, 1..64. Tracks that followed the old bar length follow the new one; shorter or longer tracks keep theirs. */
+  /** Sets the edit part's length, 1..64. Tracks that followed the old length follow the new one; shorter or longer tracks keep theirs. */
   fun setPatternLength(length: Int) = edit { p ->
     val n = length.coerceIn(1, Pattern.MAX_STEPS)
     p.copy(length = n, tracks = p.tracks.map { if (it.length == p.length) it.copy(length = n) else it })
   }
 
-  /** 4 (sixteenths) or 3 (triplets). */
-  fun setStepsPerBeat(n: Int) = edit { it.copy(stepsPerBeat = n) }
+  /** The bar size of the rhythm in steps (1..64): what a "next bar line" and a fill length count in. */
+  fun setBarSteps(n: Int) = editRitmo { it.copy(barSteps = n.coerceIn(1, Pattern.MAX_STEPS)) }
 
-  /** 50..75 %; only heard with 4 steps per beat. */
-  fun setSwing(percent: Int) = edit { it.copy(swing = percent) }
+  /** 4 (sixteenths) or 3 (triplets), for every part of the rhythm. */
+  fun setStepsPerBeat(n: Int) {
+    val v = if (n == 3) 3 else 4
+    editRitmo { r -> r.copy(stepsPerBeat = v, parts = r.parts.map { it?.copy(stepsPerBeat = v) }) }
+  }
 
-  /** Turns every step of the pattern off (lengths, swing, mute and solo stay). */
+  /** 50..75 %, for every part of the rhythm; only heard with 4 steps per beat. */
+  fun setSwing(percent: Int) {
+    val v = percent.coerceIn(50, 75)
+    editRitmo { r -> r.copy(swing = v, parts = r.parts.map { it?.copy(swing = v) }) }
+  }
+
+  /** Turns every step of the edit part off (lengths, mute and solo stay). */
   fun clearPattern() = edit { p -> p.copy(tracks = p.tracks.map { it.copy(steps = List(Pattern.MAX_STEPS) { Step() }) }) }
 
   private fun editStep(track: Int, step: Int, fn: (Step) -> Step) {
@@ -306,19 +421,74 @@ class DrumState(
     p.copy(tracks = p.tracks.map { if (it.voice == track) fn(it) else it })
   }
 
-  private fun edit(fn: (Pattern) -> Pattern) {
-    val cur = _pattern.value
-    val next = fn(cur).clamped()
-    if (next == cur) return
-    _pattern.value = next
-    _bank.value = _bank.value.toMutableList().also { it[_patternIndex.value] = next }
-    sendPattern(atBarEnd = switchQueued)
+  private fun blank(r: Ritmo): Pattern {
+    val e = Pattern.empty()
+    return e.copy(length = r.barSteps, stepsPerBeat = r.stepsPerBeat, swing = r.swing, tracks = e.tracks.map { it.copy(length = r.barSteps) })
   }
 
-  private fun sendPattern(atBarEnd: Boolean) {
+  private fun patternOf(r: Ritmo, part: Int): Pattern = r.parts.getOrNull(part)?.let(::full) ?: blank(r)
+
+  /** The pattern with all 16 tracks (sessions of 1.2.0 have 12). */
+  private fun full(p: Pattern): Pattern =
+    if (p.tracks.size >= DrumTracks.COUNT && p.tracks.withIndex().all { (i, t) -> t.voice == i }) p
+    else p.copy(tracks = List(DrumTracks.COUNT) { v -> p.tracks.firstOrNull { it.voice == v } ?: Track(voice = v, length = p.length) })
+
+  private fun syncPattern() {
+    val r = _ritmo.value ?: return
+    _pattern.value = patternOf(r, _editPart.value)
+  }
+
+  private fun edit(fn: (Pattern) -> Pattern) = editIn(_editPart.value, fn)
+
+  private fun editIn(part: Int, fn: (Pattern) -> Pattern) {
+    if (saved != null) return  // a preview is playing: the loaded rhythm is not what is heard
+    val r = _ritmo.value ?: return
+    val cur = patternOf(r, part)
+    val next = fn(cur).clamped()
+    if (next == cur) return
+    commit(r.withPart(part, next))
+  }
+
+  private fun editRitmo(fn: (Ritmo) -> Ritmo) {
+    if (saved != null) return
+    val r = _ritmo.value ?: return
+    val next = fn(r)
+    if (next == r) return
+    commit(next)
+  }
+
+  /** Stores an edited rhythm (copy-on-edit for a factory one), shows it and posts it to the engine. */
+  private fun commit(next: Ritmo) {
+    var edited = next
+    val ref = _ritmoRef.value
+    if (ref != null && !ref.isUser) {
+      val copy = ritmoLibrary.create(next.copy(name = ritmoLibrary.copyName(next.name)))
+      edited = next.copy(name = copy.name)
+      _ritmoRef.value = copy
+    }
+    _ritmo.value = edited
+    ritmoDirty = _ritmoRef.value != null
+    syncPattern()
+    sendStyle(atBarEnd = queuedSerial != null)
+  }
+
+  private fun flushRitmo() {
+    val ref = _ritmoRef.value
+    val r = _ritmo.value
+    if (ritmoDirty && ref != null && ref.isUser && r != null) {
+      try { ritmoLibrary.overwrite(ref.id, r) } catch (e: Exception) { log("RITMO não salvou ${ref.id}: ${e.message}") }
+    }
+    ritmoDirty = false
+  }
+
+  private fun sendStyle(atBarEnd: Boolean) {
+    val r = _ritmo.value ?: return
     // A queued bar-end switch that could not be sent yet must stay one, even when an edit follows it.
-    val bar = atBarEnd || patternPending == true
-    patternPending = if (out.pattern(_pattern.value.toInts(), bar)) null else bar
+    val bar = atBarEnd || stylePending == true
+    val serial = ++serialCounter
+    val ok = out.style(r.toStyleInts(serial), bar)
+    stylePending = if (ok) null else bar
+    if (bar) queuedSerial = serial
   }
 
   // ---- transport ----
@@ -331,14 +501,23 @@ class DrumState(
     out.bpm(n)
   }
 
+  /** Follows the engine: it stops itself after FINAL and starts on SYNC. */
   val playing: StateFlow<Boolean> = _playing
   fun setPlaying(on: Boolean) {
+    if (!on) queuedSerial = null  // the engine applies a queued switch when it stops
     _playing.value = on
-    if (!on) switchQueued = false  // the engine applies a queued switch when it stops
     out.play(on)
+    expectTransport(on)
   }
 
-  /** REC armed: pads played while the sequencer runs are written into the pattern. */
+  private fun expectTransport(on: Boolean) {
+    _playing.value = on
+    transportWanted = on
+    transportDeadline = clock() + TRANSPORT_GRACE_NANOS
+    if (!on) queuedSerial = null
+  }
+
+  /** REC armed: pads played while the sequencer runs are written into the part that sounds. */
   val rec: StateFlow<Boolean> = _rec
   fun setRec(on: Boolean) { _rec.value = on }
 
@@ -357,23 +536,27 @@ class DrumState(
 
   /**
    * A pad touch (UI thread): plays the track and, with REC on and the sequencer running, writes the hit into
-   * the nearest step ([quantize]) with the touch velocity ([velocity] 0..1 becomes 1..127).
+   * the nearest step ([quantize]) of the part that sounds, with the touch velocity ([velocity] 0..1 becomes 1..127).
    */
   fun pad(track: Int, velocity: Float) {
     if (track !in 0 until DrumTracks.COUNT) return
     val v = velocity.coerceIn(0f, 1f)
     out.trigger(track, v)
-    if (!_rec.value || !_playing.value || switchQueued) return  // a queued switch: the position belongs to the old pattern
+    if (!_rec.value || !_playing.value || queuedSerial != null || saved != null) return  // a queued switch: the position belongs to the old rhythm
     val view = lastView
     if (!view.playing || view.globalStep < 0) return
-    val t = _pattern.value.tracks.firstOrNull { it.voice == track } ?: return
+    val r = _ritmo.value ?: return
+    val part = if (view.part in 0 until Parts.COUNT) view.part else _editPart.value
+    val pat = patternOf(r, part)
+    val t = pat.tracks.firstOrNull { it.voice == track } ?: return
     // The view is up to a frame old: move it forward by the time since the poll, in steps.
-    val stepNanos = 60e9 / _bpm.value / _pattern.value.stepsPerBeat
+    val stepNanos = 60e9 / _bpm.value / pat.stepsPerBeat
     val ahead = ((clock() - lastPollNanos) / stepNanos).coerceIn(0.0, 1.0)
     val pos = view.phase + ahead
     val step = quantize(view.globalStep + pos.toInt(), (pos - pos.toInt()).toFloat(), t.length)
     val vel = (v * 127f).roundToInt().coerceIn(1, 127)
-    editStep(track, step) { it.copy(on = true, velocity = vel) }
+    if (step !in 0 until Pattern.MAX_STEPS) return
+    editIn(part) { p -> p.copy(tracks = p.tracks.map { tr -> if (tr.voice == track) tr.copy(steps = tr.steps.mapIndexed { i, s -> if (i == step) s.copy(on = true, velocity = vel) else s }) else tr }) }
   }
 
   /** A MIDI note on the drum channel: only plays the track. Safe from any thread. */
@@ -382,16 +565,23 @@ class DrumState(
     out.trigger(track, velocity.coerceIn(0f, 1f), artic.coerceIn(0, 3))
   }
 
-  /** Reads the engine state (call once per frame), retries a kit or pattern the engine queue refused, and publishes [view]. */
+  /** Reads the engine state (call once per frame), retries a kit or style the engine queue refused, and publishes [view]. */
   fun poll(): EngineView {
     if (kitPending) kitPending = !out.loadKit(snapshot())
-    patternPending?.let { sendPattern(it) }
+    stylePending?.let { sendStyle(it) }
     out.state(stateBuf)
     val v = EngineView.of(stateBuf)
-    // The engine restarts its step count when it switches pattern (or stops): the queued switch happened.
-    if (switchQueued && (!v.playing || v.globalStep < lastView.globalStep)) switchQueued = false
     lastView = v
     lastPollNanos = clock()
+    // Transport: the engine decides (FINAL stops it, SYNC starts it); a request is believed until the engine
+    // agrees or a short grace has passed.
+    val want = transportWanted
+    if (want != null && (v.playing == want || lastPollNanos > transportDeadline)) transportWanted = null
+    if (transportWanted == null) _playing.value = v.playing
+    // The engine applied the queued rhythm (or stopped, which applies it at once).
+    queuedSerial?.let { q -> if (v.serial == q || (!v.playing && transportWanted == null)) queuedSerial = null }
+    if (v.variation == Parts.A || v.variation == Parts.B) variationSeen = v.variation
+    if (_follow.value && v.playing && v.part in 0 until Parts.COUNT && v.part != _editPart.value) setEditPart(v.part)
     _view.value = v
     return v
   }
@@ -402,34 +592,116 @@ class DrumState(
 
   // ---- session ----
 
-  /** Loads the saved session into the screen and the engine; without one, the first factory kit and the default bank. */
+  private fun scratch() = Ritmo(
+    name = "Sem título", category = RitmoCategories.MINE, parts = List(Parts.COUNT) { if (it == Parts.A) DefaultBank.patterns()[0] else null },
+  )
+
+  /**
+   * Loads the saved session into the screen and the engine; without one, the "Rock" rhythm (else the first factory
+   * rhythm) with its kit. A 1.2.0 session (with a pattern bank) is migrated once: see [migrate].
+   */
   fun restore() {
     val s = if (sessionFile.exists()) runCatching { sessionJson.decodeFromString(DrumSessionFile.serializer(), sessionFile.readText()) }
       .onFailure { log("BATERIA sessão ilegível: ${it.message}") }.getOrNull() else null
-    if (s != null) {
-      applyKit(DrumKitCodec.toValues(s.kit, params, log))
-      _kit.value = s.kitId?.let { id -> library.all().firstOrNull { it.id == id } }
-      _kitDirty.value = s.kitDirty
-      val bank = (s.bank.map { it.clamped() } + List(BANK_SIZE) { Pattern.empty() }).take(BANK_SIZE)
-      _bank.value = bank
-      _patternIndex.value = s.patternIndex.coerceIn(0, BANK_SIZE - 1)
-      _pattern.value = bank[_patternIndex.value]
-      _bpm.value = s.bpm.coerceIn(MIN_BPM, MAX_BPM)
-    } else {
-      library.all().firstOrNull { !it.isUser }?.let { selectKit(it.id) }
-    }
+    if (s != null) restoreSession(s) else restoreDefault()
     out.bpm(_bpm.value)
-    sendPattern(atBarEnd = false)
   }
 
-  /** Writes drums-session.json (kit values, bank, selected pattern, BPM). */
+  private fun restoreDefault() {
+    val refs = ritmoLibrary.all().filter { !it.isUser }
+    val ref = refs.firstOrNull { it.id == DEFAULT_RITMO } ?: refs.firstOrNull()
+    val r = ref?.let { try { ritmoLibrary.read(it.id) } catch (e: Exception) { log("RITMO inicial ilegível: ${e.message}"); null } }
+    if (r != null) {
+      loadRitmo(r, ref, loadKit = true, applyBpm = true)
+      if (_kit.value == null) library.all().firstOrNull { !it.isUser }?.let { selectKit(it.id) }
+    } else {
+      library.all().firstOrNull { !it.isUser }?.let { selectKit(it.id) }
+      loadRitmo(scratch(), null, loadKit = false, applyBpm = false)
+    }
+  }
+
+  private fun restoreSession(s: DrumSessionFile) {
+    applyKit(DrumKitCodec.toValues(s.kit, params, log))
+    _kit.value = s.kitId?.let { id -> library.all().firstOrNull { it.id == id } }
+    _kitDirty.value = s.kitDirty
+    _bpm.value = s.bpm.coerceIn(MIN_BPM, MAX_BPM)
+    _kitLock.value = s.kitLock
+    _showPerc.value = s.showPerc
+    _follow.value = s.follow
+    val sr = s.ritmo
+    if (sr != null) {
+      val r = sr.normalized()
+      val ref = s.ritmoId?.let { ritmoLibrary.ref(it) }
+      _ritmo.value = r
+      _ritmoRef.value = ref
+      ritmoDirty = ref?.isUser == true  // the session may hold edits the file lacks
+      _editPart.value = s.editPart.coerceIn(0, Parts.COUNT - 1)
+      syncPattern()
+      sendStyle(atBarEnd = false)
+    } else {
+      // A 1.2.0 session: the kit and BPM stand; the selected pattern becomes a rhythm when it was the user's.
+      val migrated = if (!s.migrated && s.bank.isNotEmpty()) migrate(s) else emptyMap()
+      val slot = s.patternIndex.coerceIn(0, BANK_SIZE - 1)
+      val ref = migrated[slot] ?: ritmoLibrary.all().firstOrNull { it.id == DEFAULT_RITMO } ?: ritmoLibrary.all().firstOrNull { !it.isUser }
+      val r = ref?.let { try { ritmoLibrary.read(it.id) } catch (e: Exception) { null } }
+      if (r != null) loadRitmo(r, ref, loadKit = false, applyBpm = false) else loadRitmo(scratch(), null, loadKit = false, applyBpm = false)
+      if (migrated.isNotEmpty() || !s.migrated) persist()  // mark the migration done at once, so a crash cannot repeat it
+    }
+    if (s.variation == Parts.B && _ritmo.value?.has(Parts.B) == true) { out.arranger(ArrCmd.B); variationSeen = Parts.B }
+  }
+
+  /**
+   * Turns every user-edited pattern of the old bank into a user rhythm "Padrão NN" (1-based slot) with only part A.
+   * A pattern is the user's when it has some step on and differs from the factory pattern of its slot.
+   * Returns the rhythm created for each slot.
+   */
+  private fun migrate(s: DrumSessionFile): Map<Int, RitmoRef> {
+    val defaults = DefaultBank.patterns()
+    val kitId = s.kitId
+    val made = HashMap<Int, RitmoRef>()
+    s.bank.take(BANK_SIZE).forEachIndexed { i, raw ->
+      val p = raw.clamped()
+      if (!p.hasSteps() || sameContent(p, defaults[i])) return@forEachIndexed
+      val part = full(p)
+      val r = Ritmo(
+        name = "Padrão %02d".format(i + 1), category = RitmoCategories.MINE, bpm = s.bpm.coerceIn(MIN_BPM, MAX_BPM),
+        meter = meterOf(p.length, p.stepsPerBeat), barSteps = p.length, stepsPerBeat = p.stepsPerBeat, swing = p.swing,
+        kitId = kitId, perc = List(6) { null }, parts = List(Parts.COUNT) { if (it == Parts.A) part else null },
+      )
+      made[i] = ritmoLibrary.create(r)
+    }
+    return made
+  }
+
+  private fun meterOf(barSteps: Int, perBeat: Int) = if (barSteps % perBeat == 0) "${barSteps / perBeat}/4" else "$barSteps/16"
+
+  /** Same bar, same steps; a track missing from one side counts as an empty one. */
+  private fun sameContent(a: Pattern, b: Pattern): Boolean {
+    if (a.length != b.length || a.stepsPerBeat != b.stepsPerBeat || a.swing != b.swing) return false
+    return (0 until DrumTracks.COUNT).all { v ->
+      val ta = a.tracks.firstOrNull { it.voice == v }
+      val tb = b.tracks.firstOrNull { it.voice == v }
+      when {
+        ta == null && tb == null -> true
+        ta == null || tb == null -> (ta ?: tb)!!.steps.none { it.on }
+        else -> ta == tb
+      }
+    }
+  }
+
+  /** Writes drums-session.json (kit values, the rhythm with its edits, variation, lock, BPM, edit part). */
   fun persist() {
+    flushRitmo()
     runCatching {
       val k = _kit.value
       val kitFile = DrumKitCodec.fromValues(k?.name ?: "Kit", k?.category ?: "", snapshot(), params)
       val text = sessionJson.encodeToString(
         DrumSessionFile.serializer(),
-        DrumSessionFile(k?.id, _kitDirty.value, kitFile, _bank.value, _patternIndex.value, _bpm.value),
+        DrumSessionFile(
+          kitId = k?.id, kitDirty = _kitDirty.value, kit = kitFile, bank = emptyList(), patternIndex = 0, bpm = _bpm.value,
+          ritmoId = _ritmoRef.value?.id, ritmo = _ritmo.value, variation = variationSeen, kitLock = _kitLock.value,
+          editPart = _editPart.value, follow = _follow.value, showPerc = _showPerc.value, migrated = true,
+        ),
       )
       sessionFile.parentFile?.mkdirs()
       val tmp = File(sessionFile.parentFile, sessionFile.name + ".tmp")

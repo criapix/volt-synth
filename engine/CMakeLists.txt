@@ -94,7 +94,12 @@ if (VOLT_TESTS)
     tests/test_drum_bus.cpp
     tests/test_drum_machine.cpp
     tests/test_drum_kits.cpp
+    tests/test_arranger.cpp
   )
+  # E-MOD's percussion tests join the build as soon as the file exists.
+  if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_drum_perc.cpp)
+    target_sources(volt_tests PRIVATE tests/test_drum_perc.cpp)
+  endif()
   target_link_libraries(volt_tests PRIVATE volt_engine)
   set(VOLT_PRESETS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/presets/factory)
   target_compile_definitions(volt_tests PRIVATE VOLT_PRESETS_DIR="${VOLT_PRESETS_DIR}")

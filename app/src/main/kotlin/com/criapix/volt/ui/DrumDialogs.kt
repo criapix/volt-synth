@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -212,54 +213,7 @@ private fun KitSection(title: String, hue: Color, content: @Composable () -> Uni
   }
 }
 
-// ---- patterns and tempo ----
-
-@Composable
-fun PatternDialog(drums: DrumState, onClose: () -> Unit) {
-  val bank by drums.bank.collectAsStateWithLifecycle()
-  val idx by drums.patternIndex.collectAsStateWithLifecycle()
-  var confirmClear by remember { mutableStateOf(false) }
-  AlertDialog(
-    onDismissRequest = onClose,
-    // Eight 44 dp buttons per row do not fit the platform's default dialog width.
-    modifier = Modifier.widthIn(max = 520.dp),
-    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-    title = { Text("Padrão") },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (row in 0 until 2) {
-          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (col in 0 until 8) {
-              val i = row * 8 + col
-              val on = i == idx
-              val has = DrumUi.hasContent(bank[i])
-              Box(
-                Modifier.width(44.dp).height(44.dp).background(if (on) VoltColors.accent else VoltColors.raised, RoundedCornerShape(8.dp))
-                  .clickable { drums.selectPattern(i); onClose() },
-                contentAlignment = Alignment.Center,
-              ) {
-                Text(DrumUi.patternLabel(i), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) Color.Black else VoltColors.text)
-                if (has) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).width(6.dp).height(6.dp).background(if (on) Color.Black else VoltColors.accent2, RoundedCornerShape(3.dp)))
-              }
-            }
-          }
-        }
-        Text("O ponto marca padrões com notas. A troca acontece no fim do compasso.", fontSize = 11.sp, color = VoltColors.dim)
-      }
-    },
-    confirmButton = { TextButton(onClick = onClose) { Text("Fechar") } },
-    dismissButton = { TextButton(onClick = { confirmClear = true }) { Text("Limpar este padrão", color = VoltColors.danger) } },
-  )
-  if (confirmClear) {
-    AlertDialog(
-      onDismissRequest = { confirmClear = false },
-      title = { Text("Limpar padrão ${DrumUi.patternLabel(idx)}?") },
-      text = { Text("Todos os passos serão apagados.") },
-      confirmButton = { TextButton(onClick = { drums.clearPattern(); confirmClear = false; onClose() }) { Text("Limpar", color = VoltColors.danger) } },
-      dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } },
-    )
-  }
-}
+// ---- tempo ----
 
 @Composable
 fun BpmDialog(drums: DrumState, onClose: () -> Unit) {
@@ -305,6 +259,12 @@ fun StepDetailDialog(drums: DrumState, track: Int, step: Int, onClose: () -> Uni
           Text("Ratchet", fontSize = 13.sp, modifier = Modifier.width(110.dp))
           for (r in 1..4) Chip("${r}x", s.ratchet == r, hue) { put(s.copy(ratchet = r)) }
         }
+        // Articulation: what it means depends on the sound (open/muted, slap, rim, ...).
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text("Articulação", fontSize = 13.sp, modifier = Modifier.width(110.dp))
+          DrumUi.articLabels(drums.articLabels(track), drums.real(DrumParam.id(track, DrumParam.MODEL)).toInt())
+            .forEach { (i, label) -> Chip(label, s.artic == i, hue) { put(s.copy(artic = i)) } }
+        }
         DetailSlider("Velocity", "${s.velocity}", s.velocity.toFloat(), 1f, 127f, hue) { put(s.copy(velocity = it.roundToInt())) }
         DetailSlider("Probabilidade", "${s.probability} %", s.probability.toFloat(), 0f, 100f, hue) { put(s.copy(probability = it.roundToInt())) }
         DetailSlider("Microtiming", (if (s.micro > 0) "+" else "") + "${s.micro} %", s.micro.toFloat(), -50f, 50f, hue) { put(s.copy(micro = it.roundToInt())) }
@@ -330,7 +290,9 @@ private fun DetailSlider(label: String, text: String, value: Float, min: Float, 
 // ---- piece editor ----
 
 @Composable
-fun PieceEditorDialog(drums: DrumState, track: Int, onStep: () -> Unit, onClose: () -> Unit) {
+fun PieceEditorDialog(drums: DrumState, initialTrack: Int, onStep: () -> Unit, onClose: () -> Unit) {
+  // All 16 tracks (drums and P1..P6) are editable here; the arrows in the title step through them.
+  var track by remember { mutableIntStateOf(initialTrack.coerceIn(0, DrumTracks.COUNT - 1)) }
   val hue = Hues.drum(track)
   val modelId = DrumParam.id(track, DrumParam.MODEL)
   val modelParam = drums.params.all[modelId]
@@ -345,7 +307,11 @@ fun PieceEditorDialog(drums: DrumState, track: Int, onStep: () -> Unit, onClose:
     Surface(Modifier.fillMaxWidth(0.97f).fillMaxHeight(0.94f), color = VoltColors.background, shape = RoundedCornerShape(12.dp)) {
       Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          TitleBar(DrumTracks.LABELS[track], hue, onClose)
+          TitleBar(DrumTracks.LABELS[track], hue, onClose) {
+            TextButton(onClick = { track = (track + DrumTracks.COUNT - 1) % DrumTracks.COUNT; drums.selectTrack(track) }) { Text("◀", color = hue) }
+            Text("${track + 1}/${DrumTracks.COUNT}", fontSize = 12.sp, color = VoltColors.dim)
+            TextButton(onClick = { track = (track + 1) % DrumTracks.COUNT; drums.selectTrack(track) }) { Text("▶", color = hue) }
+          }
           Box {
             Row(
               Modifier.background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable { menu = true }.padding(horizontal = 12.dp, vertical = 8.dp),

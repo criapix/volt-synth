@@ -17,6 +17,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.criapix.volt.drums.ArrCmd
 import com.criapix.volt.drums.AssetDrumKits
+import com.criapix.volt.drums.AssetRitmos
+import com.criapix.volt.drums.RitmoLibrary
+import com.criapix.volt.drums.loadPercussion
 import com.criapix.volt.drums.DrumKitLibrary
 import com.criapix.volt.drums.DrumOut
 import com.criapix.volt.drums.DrumState
@@ -142,7 +145,11 @@ class MainActivity : ComponentActivity() {
 
     val drumParams = Params.parse(Native.drumParamTable())
     val drumLibrary = DrumKitLibrary(AssetDrumKits(assets), File(filesDir, "drumkits/user"))
-    drums = DrumState(drumParams, NativeDrums, drumLibrary, File(filesDir, "drums-session.json"), log = { AppLog.log(it) })
+    val ritmoLibrary = RitmoLibrary(AssetRitmos(assets), File(filesDir, "ritmos/user"), log = { AppLog.log(it) })
+    drums = DrumState(
+      drumParams, NativeDrums, drumLibrary, File(filesDir, "drums-session.json"), log = { AppLog.log(it) },
+      ritmoLibrary = ritmoLibrary, percussion = loadPercussion(assets) { AppLog.log(it) },
+    )
     drums.restore()
 
     val main = Handler(Looper.getMainLooper())

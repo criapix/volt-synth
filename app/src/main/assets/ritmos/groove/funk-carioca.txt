@@ -1,0 +1,70 @@
+# Funk carioca: tamborzão em 3-3-2 (bumbo 808 e atabaque), caixa seca, cowbell e rajadas de caixa nas viradas.
+nome = Funk carioca
+categoria = Groove
+bpm = 130
+compasso = 4/4
+passos = 16
+batida = 4
+swing = 50
+kit = 01-ritmo-808
+P1 = cowbell
+P2 = pandeirola
+P3 = atabaque
+
+[INTRO]
+BUM  X..x..x.X..x..x.|X..x..x.X..x..x.
+CX   ................|....X.......X...
+CHF  ................|x.x.x.x.x.x.x.x.
+P3   ..x..x..x..x..x.|..x..x..x..x..x.
+ATQ  X...............|................
+
+[A]
+BUM  X..x..x.X..x..x.|X..x..x.X..x..x.
+CX   ....X.......X...|....X.......X..x
+CHF  x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x.
+P3   ..x..x..x..x..x.|..x..x..x..x..xm
+P1   ....x.......x...|....x.......x...
+
+[B]
+BUM  X..x..x.X..x..x.|X..x..x.X..x.xx.
+CX   ....X.......X..x|....X.....x.X..x
+PLM  ....x.......x...|....x.......x...
+CHF  xxxxxxxxxxxxxxxx|xxxxxxxxxxxxxxxx
+CHA  ..............x.|..x...........x.
+P3   x..x..x.x..x..x.|x..x..x.x..x..x.
+P2   x.xxx.xxx.xxx.xx|x.xxx.xxx.xxx.xx
+ATQ  X...............|................
+
+[AA]
+BUM  X..x..x.X..x....
+CX   ....X.......xxXX
+CHF  x.x.x.x.x.......
+P3   ..x..x..x..x....
+
+[AB]
+BUM  X..x..x.X.......
+CX   ....X.......2X3X
+TA   ........xx......
+TM   ..........xx....
+TG   ............xX..
+CHF  x.x.x.x.........
+
+[BA]
+BUM  X..x..x.X..x....
+CX   ....X...x.x.XxXX
+CHF  xxxxxxxx........
+P3   x..x..x.x..x....
+
+[BB]
+BUM  X..x..x.X..x..x.
+CX   ....X.....2233XX
+CHF  xxxxxxxxxxxx....
+TG   ..............X.
+CHA  ..............x.
+
+[FINAL]
+BUM  X..x..x.X..x..x.|X...............
+CX   ....X.......2X3X|X...............
+P3   ..x..x..x..x..x.|X...............
+CHF  x.x.x.x.x.x.x.x.|................
+ATQ  ................|X...............

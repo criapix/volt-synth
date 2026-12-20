@@ -127,7 +127,7 @@ def check(path):
         if not any(c != "." for s in tracks.values() for c in s):
             errs.append(f"[{name}]: nenhum passo ligado")
         for key, s in tracks.items():
-            if key.startswith("P") and head.get(key) is None and any(c != "." for c in s):
+            if key in ("P1", "P2", "P3", "P4", "P5", "P6") and head.get(key) is None and any(c != "." for c in s):
                 errs.append(f"[{name}]: {key} toca mas não tem som declarado ('{key} = ...')")
     return errs
 

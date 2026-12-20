@@ -1,14 +1,19 @@
 // Renders 16 held voices for 10 seconds of audio and prints how much faster than real time it ran.
 #include <chrono>
+#include <memory>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 #include "drums/drum_params.h"
 #include "drums/pattern.h"
+#include "drums/style.h"
 #include "engine.h"
 
 using namespace volt;
 
-int main() {
+int main(int argc, char** argv) {
+  // Optional argument: a hex mask of the drum tracks the arranger case plays (default ffff), to find a heavy voice.
+  const unsigned drumMask = argc > 1 ? (unsigned)std::strtoul(argv[1], nullptr, 16) : 0xffffu;
   for (int model = 0; model < 4; ++model) {
     Engine e;
     e.setSampleRate(48000.0f);
@@ -86,6 +91,44 @@ int main() {
     for (int i = 0; i < 5000; ++i) e.render(buf, 96);  // 10 s
     double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("drums: 12 voices every 16th at 120 BPM, room + compressor, %.1fx real time, %.1f %% of one core\n", 10.0 / sec, 100.0 * sec / 10.0);
+  }
+  {
+    // Arranger: a full rhythm (16 tracks in every one of the 8 parts, every step on), room + compressor, and a
+    // command every half second so fills, the intro and the variations all run. The whole drum machine must stay under 6 %.
+    Engine e;
+    e.setSampleRate(48000.0f);
+    auto st = std::make_unique<drums::Style>();
+    st->barSteps = 16;
+    st->serial = 1;
+    for (int p = 0; p < drums::kParts; ++p) {
+      drums::Pattern& pat = st->parts[p];
+      pat.length = (p == drums::kPartIntro || p == drums::kPartFinal || p == drums::kPartA || p == drums::kPartB) ? 32 : 16;
+      pat.stepsPerBeat = 4; pat.swing = 54; pat.trackCount = 16;
+      for (int t = 0; t < 16; ++t) {
+        pat.tracks[t].voice = (uint8_t)t;
+        pat.tracks[t].length = pat.length;
+        for (int s = 0; s < pat.length; ++s) { pat.tracks[t].steps[s].on = (drumMask >> t) & 1; pat.tracks[t].steps[s].velocity = 110; }
+      }
+      st->has[p] = true;
+    }
+    std::vector<int32_t> v(drums::styleInts(*st));
+    drums::encodeStyle(*st, v.data());
+    e.postStyle(v.data(), (int)v.size(), false);
+    e.post({Event::DrumParam, drums::kCompOn, 1.0f});
+    e.post({Event::DrumParam, drums::kRoomLevel, 0.6f});
+    for (int t = 0; t < 16; ++t) e.post({Event::DrumParam, drums::trackParam(t, drums::kTpSend), 0.5f});
+    e.post({Event::DrumBpm, 0, 120.0f});
+    e.post({Event::DrumPlay, 1, 0.0f});
+    static float buf[2 * 96];
+    for (int i = 0; i < 500; ++i) e.render(buf, 96);
+    auto t0 = std::chrono::steady_clock::now();
+    const int cmds[] = {drums::kCmdB, drums::kCmdA, drums::kCmdFill, drums::kCmdB, drums::kCmdIntro, drums::kCmdA};
+    for (int i = 0; i < 5000; ++i) {  // 10 s
+      if (i % 250 == 125) e.post({Event::DrumArr, cmds[(i / 250) % 6], 0.0f});
+      e.render(buf, 96);
+    }
+    double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("arranger: 16 tracks every 16th in a full 8-part rhythm, commands, room + compressor, %.1fx real time, %.1f %% of one core\n", 10.0 / sec, 100.0 * sec / 10.0);
   }
   return 0;
 }

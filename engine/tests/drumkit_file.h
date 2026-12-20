@@ -257,4 +257,107 @@ inline double dominantHz(const Rendered& r, size_t from, size_t to, double lo, d
   return bestHz;
 }
 
+// ---- percussion recipes (assets/percussao.json) ----
+// {"format":"volt-percussao","version":1,"sons":{"surdo":{"model":9,"level":..,"p1":..},..},"artic":{"surdo":["aberto",..],..}}
+struct PercRecipe {
+  std::string name;
+  std::vector<std::pair<std::string, double>> values;  // "model","level","pan","tune","decay","send","era","p1".."p8" -> real value
+  std::vector<std::string> artic;                      // 4 labels ("" = unused)
+  double value(const char* key) const {
+    for (auto& [n, v] : values) if (n == key) return v;
+    return 0.0;
+  }
+};
+
+inline bool readPercussion(const std::string& path, std::vector<PercRecipe>& out) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return false;
+  std::stringstream ss;
+  ss << in.rdbuf();
+  const std::string s = ss.str();
+  out.clear();
+  size_t i = 0;
+  std::string format;
+  if (!detail::findKey(s, "format", i) || !detail::readString(s, i, format) || format != "volt-percussao") return false;
+  if (!detail::findKey(s, "sons", i)) return false;
+  detail::skipWs(s, i);
+  if (i >= s.size() || s[i] != '{') return false;
+  ++i;
+  while (true) {
+    detail::skipWs(s, i);
+    if (i < s.size() && s[i] == '}') { ++i; break; }
+    PercRecipe r;
+    if (!detail::readString(s, i, r.name)) return false;
+    detail::skipWs(s, i);
+    if (i >= s.size() || s[i] != ':') return false;
+    ++i;
+    detail::skipWs(s, i);
+    if (i >= s.size() || s[i] != '{') return false;
+    ++i;
+    while (true) {
+      detail::skipWs(s, i);
+      if (i < s.size() && s[i] == '}') { ++i; break; }
+      std::string key;
+      if (!detail::readString(s, i, key)) return false;
+      detail::skipWs(s, i);
+      if (i >= s.size() || s[i] != ':') return false;
+      ++i;
+      detail::skipWs(s, i);
+      char* end = nullptr;
+      const double v = std::strtod(s.c_str() + i, &end);
+      if (end == s.c_str() + i) return false;
+      i = (size_t)(end - s.c_str());
+      r.values.emplace_back(key, v);
+      detail::skipWs(s, i);
+      if (i < s.size() && s[i] == ',') ++i;
+    }
+    out.push_back(r);
+    detail::skipWs(s, i);
+    if (i < s.size() && s[i] == ',') ++i;
+  }
+  // The "artic" map: name -> [4 strings], read after the "sons" object.
+  size_t j = i;
+  if (!detail::findKey(s, "artic", j)) return false;
+  detail::skipWs(s, j);
+  if (j >= s.size() || s[j] != '{') return false;
+  ++j;
+  while (true) {
+    detail::skipWs(s, j);
+    if (j >= s.size() || s[j] == '}') break;
+    std::string name;
+    if (!detail::readString(s, j, name)) return false;
+    detail::skipWs(s, j);
+    if (j >= s.size() || s[j] != ':') return false;
+    ++j;
+    detail::skipWs(s, j);
+    if (j >= s.size() || s[j] != '[') return false;
+    ++j;
+    std::vector<std::string> labels;
+    while (true) {
+      detail::skipWs(s, j);
+      if (j >= s.size()) return false;
+      if (s[j] == ']') { ++j; break; }
+      std::string l;
+      if (!detail::readString(s, j, l)) return false;
+      labels.push_back(l);
+      detail::skipWs(s, j);
+      if (j < s.size() && s[j] == ',') ++j;
+    }
+    for (auto& r : out) if (r.name == name) r.artic = labels;
+    detail::skipWs(s, j);
+    if (j < s.size() && s[j] == ',') ++j;
+  }
+  return true;
+}
+
+// Writes the recipe into the normalized kit vector `v` (size kNumDrumParams) on `track`.
+inline void applyRecipe(std::vector<float>& v, int track, const PercRecipe& r) {
+  using namespace volt::drums;
+  for (auto& [key, val] : r.values) {
+    const std::string name = std::string(kTrackKeys[track]) + "." + key;
+    const int id = drumParamIndex(name.c_str());
+    if (id >= 0) v[id] = drumNorm(id, (float)val);
+  }
+}
+
 }  // namespace volt

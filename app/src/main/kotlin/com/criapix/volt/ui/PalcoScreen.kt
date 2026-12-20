@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.criapix.volt.drums.DrumState
 import com.criapix.volt.state.SynthState
 import kotlin.math.min
 import kotlin.math.sin
@@ -250,11 +251,13 @@ private fun MacroKnob(def: MacroDef, macros: Macros, state: SynthState, size: Dp
  */
 @Composable
 fun PalcoScreen(
-  state: SynthState, macros: Macros, fm: Boolean, base: Int, onBase: (Int) -> Unit, sustain: Boolean, onSustain: (Boolean) -> Unit,
+  state: SynthState, drums: DrumState, macros: Macros, fm: Boolean, base: Int, onBase: (Int) -> Unit, sustain: Boolean, onSustain: (Boolean) -> Unit,
   onStep: () -> Unit, modifier: Modifier = Modifier,
 ) {
   val defs = MacroDefs.of(fm)
   val arpNorm by state.value(state.params["arp.on"]!!.id).collectAsStateWithLifecycle()
+  val ritmo by drums.ritmo.collectAsStateWithLifecycle()
+  var picker by remember { mutableStateOf(false) }
   Column(modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF171523), Color(0xFF0B0C11)), center = Offset(450f, 150f), radius = 900f))) {
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
       val knob = ((maxHeight.value / 2) - 30f).coerceIn(40f, 66f).dp
@@ -264,6 +267,10 @@ fun PalcoScreen(
         PortraitView(state, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)))
         MacroColumn(defs.subList(4, 8), macros, state, knob, onStep, Modifier.width(column).fillMaxHeight())
       }
+    }
+    // The arranger strip: only when a rhythm is loaded, one row between the portrait and the keyboard.
+    ritmo?.let { r ->
+      ArrangerStrip(drums, r.name, onPicker = { picker = true }, onStep = onStep, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
     }
     Row(Modifier.fillMaxWidth().height(104.dp).padding(start = 10.dp, end = 10.dp, bottom = 8.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Column(Modifier.width(150.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -285,6 +292,7 @@ fun PalcoScreen(
       PerformanceKeyboard(state, base, dark = true, modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)))
     }
   }
+  if (picker) RitmoPickerDialog(drums, onClose = { picker = false })
 }
 
 @Composable

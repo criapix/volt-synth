@@ -1,0 +1,66 @@
+# Passos = 16: um compasso de 16 semicolcheias (dois compassos 2/4 em semicolcheias; a pulsação cai nos passos 0, 4, 8, 12). Xote: andamento mais lento, zabumba em pele+bacalhau deitado, triângulo espaçado; B com pandeiro.
+nome = Xote
+categoria = Brasil
+bpm = 88
+compasso = 2/4
+passos = 16
+batida = 4
+swing = 50
+kit = 10-latino
+P1 = zabumba
+P2 = triangulo
+P3 = ganza
+P4 = pandeiro
+
+[INTRO]
+P1   ................|X..tX..tX..tX..t
+P2   x.m.x.m.x.m.x.m.|x.m.x.m.x.m.x.m.
+P3   ................|xmxmxmxmxmxmxmxm
+
+[A]
+BUM  X.......X.......
+P1   X..tX..tX..tX..t
+P2   x.m.x.m.x.m.x.m.
+P3   xmxmxmxmxmxmxmxm
+
+[B]
+BUM  X...x...X...x...
+CX   ....m.......m...
+P1   X..tX..tX..tX.tt
+P2   x.m.x.m.x.m.x.m.
+P3   xmxmxmxmxmxmxmxm
+P4   x.sm.sm.x.sm.sm.
+
+[AA]
+BUM  X...............
+P1   X..tX..tX..tX.tt
+P2   x.m.x.m.x.m.xmxm
+P3   xmxmxmxm........
+
+[AB]
+BUM  X...............
+P1   X..tX..tXtXtXXXX
+P2   x.m.x.m.xmxmxxxx
+P3   xmxmxmxmxmxmxmxm
+
+[BA]
+BUM  X...x...........
+CX   ....m...........
+P1   X..tX..tX..t....
+P2   x.m.x.m.x.m.....
+P3   xmxmxmxm........
+P4   x.sm.sm.........
+
+[BB]
+BUM  X...x...........
+CX   ....m...m.m.mmmm
+P1   X..tX..tXtXtXtXX
+P2   x.m.x.m.........
+P3   xmxmxmxm........
+P4   x.sm.sm.xsxsxsxs
+
+[FINAL]
+BUM  X.......X.......|X...............
+P1   X..tX..tX..tX..t|X...............
+P2   x.m.x.m.x.m.x.m.|x...............
+P3   xmxmxmxmxmxmxmxm|................

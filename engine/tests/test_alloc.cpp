@@ -1,10 +1,13 @@
 #include "engine.h"
 #include "drums/pattern.h"
+#include "drums/style.h"
 #include "test.h"
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
+#include <memory>
 #include <new>
+#include <vector>
 
 // Counts every heap allocation in the test binary.
 static std::atomic<long> g_allocs{0};
@@ -86,7 +89,7 @@ TEST(alloc_drums_never_touch_the_heap) {
       const int id = (int)(rng.next() % drums::kNumDrumParams);
       e.post({Event::DrumParam, id, rng.unipolar()});  // model switches included
     }
-    if (rng.next() % 3 == 0) e.post({Event::DrumTrigger, (int)(rng.next() % drums::kTracks), rng.unipolar()});
+    if (rng.next() % 3 == 0) e.post({Event::DrumTrigger, (int)(rng.next() % drums::kTracks) | (int)((rng.next() % 4) << 8), rng.unipolar()});  // any artic
     if (round % 40 == 0) {
       for (int i = 0; i < drums::kNumDrumParams; ++i) kit[i] = rng.unipolar();
       e.postKit(kit, drums::kNumDrumParams);
@@ -133,6 +136,71 @@ TEST(alloc_drums_never_touch_the_heap) {
     e.drumState(st);
     float sc[drums::kScopeSamples];
     e.drumScope(sc, drums::kScopeSamples);
+  }
+  CHECK(g_allocs.load() == before);
+  e.render(buf, 512);
+  bool finite = true;
+  for (int i = 0; i < 1024; ++i) if (!std::isfinite(buf[i])) finite = false;
+  CHECK(finite);
+}
+
+TEST(alloc_arranger_styles_and_commands_never_touch_the_heap) {
+  Engine e;
+  e.setSampleRate(48000.0f);
+  static float buf[2 * 512];
+  Rng rng;
+  // Three full rhythms (16 tracks, 8 parts), encoded before counting.
+  std::vector<std::vector<int32_t>> styles;
+  for (int k = 0; k < 3; ++k) {
+    auto s = std::make_unique<drums::Style>();
+    s->barSteps = k == 1 ? 12 : 16;
+    s->serial = 10 + k;
+    for (int p = 0; p < drums::kParts; ++p) {
+      drums::Pattern& pat = s->parts[p];
+      pat.length = (uint8_t)(p == drums::kPartIntro || p == drums::kPartFinal ? 2 * s->barSteps : (p >= drums::kPartFillAA ? s->barSteps : (k == 2 ? s->barSteps * 2 : s->barSteps)));
+      pat.stepsPerBeat = (uint8_t)(k == 1 ? 3 : 4);
+      pat.swing = (uint8_t)(50 + rng.next() % 26);
+      pat.trackCount = drums::kMaxPatternTracks;
+      for (int t = 0; t < drums::kMaxPatternTracks; ++t) {
+        pat.tracks[t].voice = (uint8_t)t;
+        pat.tracks[t].length = (uint8_t)(1 + rng.next() % pat.length);
+        for (int i = 0; i < drums::kMaxSteps; ++i) {
+          drums::Step& st = pat.tracks[t].steps[i];
+          st.on = (rng.next() % 3) == 0;
+          st.velocity = (uint8_t)(1 + rng.next() % 127);
+          st.ratchet = (uint8_t)(1 + rng.next() % 4);
+          st.flam = (rng.next() % 5) == 0;
+          st.artic = (uint8_t)(rng.next() % 4);
+        }
+      }
+      s->has[p] = drums::patternHasSteps(pat);
+    }
+    styles.emplace_back(drums::styleInts(*s));
+    drums::encodeStyle(*s, styles.back().data());
+  }
+  e.post({Event::DrumPlay, 1, 0.0f});
+  for (auto& v : styles) e.postStyle(v.data(), (int)v.size(), false);
+  e.post({Event::DrumBpm, 0, 200.0f});
+  e.render(buf, 512);
+  e.render(buf, 512);
+  long before = g_allocs.load();
+  for (int round = 0; round < 800; ++round) {
+    if (round % 11 == 0) {
+      auto& v = styles[rng.next() % styles.size()];
+      e.postStyle(v.data(), (int)v.size(), (rng.next() & 1) != 0);
+    }
+    if (round % 7 == 3) e.post({Event::DrumArr, (int)(rng.next() % drums::kArrCommands), 0.0f});
+    if (round % 97 == 0) e.post({Event::DrumPlay, (int32_t)(rng.next() & 1), 0.0f});
+    if (round % 13 == 0) e.post({Event::NoteOn, 40 + (int)(rng.next() % 40), 0.8f});
+    if (round % 13 == 6) e.post({Event::NoteOff, 40 + (int)(rng.next() % 40), 0.0f});
+    if (round % 40 == 5) {  // garbage is rejected without allocating
+      static int32_t junk[64];
+      for (int i = 0; i < 64; ++i) junk[i] = (int32_t)rng.next();
+      e.postStyle(junk, 64, false);
+    }
+    e.render(buf, 1 + (int)(rng.next() % 512));
+    int32_t st[drums::kStateInts];
+    e.drumState(st);
   }
   CHECK(g_allocs.load() == before);
   e.render(buf, 512);

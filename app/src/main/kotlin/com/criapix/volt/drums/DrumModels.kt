@@ -24,10 +24,16 @@ object DrumModels {
     ),
     DrumModel(10, "Caixa acústica", listOf("Tensão", "Esteira", "Decay da esteira", "Dureza", "Escovinha", "Aro", "Abafamento")),
     DrumModel(11, "Prato", listOf("Brilho", "Densidade", "Cúpula", "Ataque", "Escovinha", "Chimbal ↔ prato")),
-    // Arranger design 6.1. The models front finalizes these labels with models.h.
-    DrumModel(12, "Pandeiro", listOf("Tensão", "Platinela", "Abafamento", "Dedo ↔ palma")),
-    DrumModel(13, "Chocalho", listOf("Densidade", "Grão", "Cor", "Arrasto", "Raspado")),
-    DrumModel(14, "Cuíca", listOf("Altura", "Glissando", "Aspereza", "Formante")),
+    // Arranger design 6.1; the meaning of p1..p8 is in models.h. Base pitches: pandeiro 200 Hz, cuíca 440 Hz.
+    DrumModel(
+      12, "Pandeiro",
+      listOf("Tensão", "Platinela", "Abafamento", "Dedo ↔ palma", "Brilho da platinela", "Duração da platinela", "Nível da pele", "Rajada"),
+    ),
+    DrumModel(
+      13, "Chocalho",
+      listOf("Densidade", "Grão", "Cor", "Arrasto", "Raspado", "Ressonância", "Taxa do raspado"),
+    ),
+    DrumModel(14, "Cuíca", listOf("Altura", "Glissando", "Aspereza", "Formante", "Taxa do atrito", "Brilho")),
   )
 
   val NAMES: List<String> = ALL.map { it.name }

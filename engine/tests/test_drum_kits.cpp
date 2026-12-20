@@ -26,11 +26,12 @@ std::vector<DrumKitFile> loadKits() {
 TEST(drum_kits_files_present) {
   const auto files = drumKitFiles(VOLT_DRUMKITS_DIR);
   if (files.empty()) { std::printf("    (no kits in %s: skipped)\n", VOLT_DRUMKITS_DIR); return; }
-  CHECK(files.size() == 8);
+  CHECK(files.size() == 10);
   const auto kits = loadKits();
   CHECK(kits.size() == files.size());
-  const char* names[] = {"Ritmo 808", "Ritmo 909", "Linn", "DMX", "Ritmo 707", "Rock", "Jazz (baqueta)", "Jazz (escovinha)"};
-  for (size_t i = 0; i < kits.size() && i < 8; ++i) CHECK(kits[i].name == names[i]);
+  const char* names[] = {"Ritmo 808", "Ritmo 909", "Linn", "DMX", "Ritmo 707", "Rock", "Jazz (baqueta)", "Jazz (escovinha)",
+                         "Est\xC3\xBA" "dio", "Latino"};
+  for (size_t i = 0; i < kits.size() && i < 10; ++i) CHECK(kits[i].name == names[i]);
 }
 
 TEST(drum_kits_names_known_values_in_range_and_complete) {

@@ -1,0 +1,68 @@
+# Passos = 16: um compasso de 16 semicolcheias (dois compassos 2/4 em semicolcheias; a pulsação cai nos passos 0, 4, 8, 12). Forró pé-de-serra: zabumba marcando 1 e 2 com bacalhau (t) entre as batidas, triângulo contínuo; B com pandeiro e aro.
+nome = Forró
+categoria = Brasil
+bpm = 118
+compasso = 2/4
+passos = 16
+batida = 4
+swing = 50
+kit = 10-latino
+P1 = zabumba
+P2 = triangulo
+P3 = caxixi
+P4 = pandeiro
+
+[INTRO]
+BUM  ................|X...X...X...X...
+P1   ................|X.t.X.t.X.t.X.t.
+P2   xmxxxmxxxmxxxmxx|xmxxxmxxxmxxxmxx
+P3   ................|xmxmxmxmxmxmxmxm
+
+[A]
+BUM  X...X...X...X...
+P1   X.t.X.t.X.t.X.t.
+P2   xmxxxmxxxmxxxmxx
+P3   xmxmxmxmxmxmxmxm
+
+[B]
+BUM  X...X...X...X...
+CX   ..m...m...m...m.
+P1   X.tXX.tXX.tXX.tX
+P2   xmxmxmxmxmxmxmxm
+P3   xmxmxmxmxmxmxmxm
+P4   x.smxsmsx.smxsms
+
+[AA]
+BUM  X...X...........
+P1   X.t.X.t.X.t.XtXt
+P2   xmxxxmxxxxxxxxmx
+P3   xmxmxmxm........
+
+[AB]
+BUM  X...X...........
+CX   ........m.m.mmmm
+P1   X.t.X.t.XtXtXXXX
+P2   xmxxxmxxxxxxxxxx
+P3   xmxmxmxm........
+
+[BA]
+BUM  X...X...........
+CX   ..m...m.........
+P1   X.tXX.tXX.t.....
+P2   xmxmxmxmxmxm....
+P3   xmxmxmxm........
+P4   x.smxsms........
+
+[BB]
+BUM  X...X...........
+CX   ..m...m.m.m.mmmm
+P1   X.tXX.tXXtXtXtXX
+P2   xmxmxmxm........
+P3   xmxmxmxm........
+P4   x.smxsmsxsxsxsxs
+
+[FINAL]
+BUM  X...X...X...X...|X...............
+P1   X.t.X.t.X.t.X.t.|X...............
+P2   xmxxxmxxxmxxxmxx|x...............
+P3   xmxmxmxmxmxmxmxm|x...............

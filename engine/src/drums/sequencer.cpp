@@ -11,6 +11,11 @@ constexpr double kFlamSeconds = 0.020;
 inline int64_t roundSample(double t) { return (int64_t)std::floor(t + 0.5); }
 }  // namespace
 
+Sequencer::Sequencer() : cur_(std::make_unique<Style>()), next_(std::make_unique<Style>()) {
+  cur_->has[kPartA] = true;  // an empty legacy pattern still plays (blank bars), like the sequencer before the arranger
+  arr_.setStyle(cur_.get());
+}
+
 void Sequencer::setSampleRate(float sr) { sr_ = sr > 1000.0f ? sr : 1000.0f; }
 
 void Sequencer::setBpm(float bpm) {
@@ -22,20 +27,71 @@ void Sequencer::setBpm(float bpm) {
 
 void Sequencer::setSeed(uint32_t seed) { rng_.s = seed ? seed : 1; }
 
+namespace {
+// A single pattern as a rhythm: only part A, a bar as long as the pattern.
+void wrap(Style& st, const Pattern& p) {
+  st.parts[kPartA] = p;
+  for (int i = 0; i < kParts; ++i) st.has[i] = false;
+  st.has[kPartA] = true;
+  st.barSteps = p.length < 1 ? 1 : (p.length > kMaxSteps ? kMaxSteps : p.length);
+  st.serial = 0;
+}
+}  // namespace
+
+int Sequencer::partSpb(int part) const { return cur_->parts[part].stepsPerBeat == 3 ? 3 : 4; }
+
 void Sequencer::setPattern(const Pattern& p) {
   const double before = samplesPerStep();
-  cur_ = p;
-  if (playing_) retime(samplesPerStep() / before);
+  wrap(*cur_, p);
+  arr_.setStyle(cur_.get());
+  arr_.forceA();
+  if (playing_) {
+    if (curSpb_ != 0) curSpb_ = partSpb(schedPart_);
+    retime(samplesPerStep() / before);
+  }
 }
 
 void Sequencer::queuePattern(const Pattern& p) {
   if (!playing_) {
-    cur_ = p;
+    wrap(*cur_, p);
     hasNext_ = false;
+    arr_.setStyle(cur_.get());
+    arr_.forceA();
     return;
   }
-  next_ = p;
+  wrap(*next_, p);
   hasNext_ = true;
+}
+
+void Sequencer::setStyle(const Style& s) {
+  const double before = samplesPerStep();
+  *cur_ = s;
+  arr_.setStyle(cur_.get());
+  if (playing_) {
+    if (curSpb_ != 0) curSpb_ = partSpb(schedPart_);
+    retime(samplesPerStep() / before);
+  }
+}
+
+void Sequencer::queueStyle(const Style& s) {
+  if (!playing_) {
+    *cur_ = s;
+    hasNext_ = false;
+    arr_.setStyle(cur_.get());
+    return;
+  }
+  *next_ = s;
+  hasNext_ = true;
+}
+
+const Pattern& Sequencer::pattern() const {
+  return cur_->parts[playing_ && dispPart_ >= 0 ? dispPart_ : kPartA];
+}
+
+void Sequencer::swapQueued() {
+  cur_.swap(next_);
+  hasNext_ = false;
+  arr_.swapStyle(cur_.get());
 }
 
 void Sequencer::start() {
@@ -44,22 +100,47 @@ void Sequencer::start() {
   base_ = 0.0;
   baseIdx_ = 0;
   idx_ = 0;
-  gs_ = 0;
+  curSpb_ = 0;
+  schedPart_ = kPartA;
+  ending_ = false;
+  endAt_ = 0.0;
   dispStart_ = 0.0;
-  dispGs_ = 0;
   qn_ = 0;
   recHead_ = recCount_ = 0;
+  arr_.setStyle(cur_.get());
+  arr_.start();
+  dispPart_ = arr_.cursorPart();
+  dispStep_ = 0;
+  dispRun_ = 0;
+}
+
+void Sequencer::finishRun() {
+  playing_ = false;
+  ending_ = false;
+  qn_ = 0;
+  recHead_ = recCount_ = 0;
+  arr_.stop();
 }
 
 void Sequencer::stop() {
-  if (hasNext_) { cur_ = next_; hasNext_ = false; }  // a pending switch applies now, so the next start plays it
+  if (hasNext_) {  // a pending switch applies now, so the next start plays it
+    cur_.swap(next_);
+    hasNext_ = false;
+    arr_.setStyle(cur_.get());
+  }
   playing_ = false;
+  ending_ = false;
   qn_ = 0;
   recHead_ = recCount_ = 0;
+  arr_.stop();
 }
 
 double Sequencer::samplesPerStep() const {
-  const int spb = cur_.stepsPerBeat == 3 ? 3 : 4;
+  int spb = curSpb_;
+  if (spb == 0) {
+    const int cp = arr_.cursorPart();
+    spb = partSpb(cp >= 0 ? cp : kPartA);
+  }
   return (double)sr_ * 60.0 / (double)bpm_ / (double)spb;
 }
 
@@ -69,6 +150,7 @@ void Sequencer::retime(double ratio) {
   auto map = [&](double x) { return now + (x - now) * ratio; };
   base_ = map(base_);
   dispStart_ = map(dispStart_);
+  endAt_ = map(endAt_);
   for (int i = 0; i < qn_; ++i) q_[i].t = map(q_[i].t);
   for (int i = 0; i < recCount_; ++i) {
     StepRec& r = recs_[(recHead_ + i) % kRecs];
@@ -89,18 +171,25 @@ void Sequencer::push(double t, int track, int voice, float velocity, bool accent
 }
 
 void Sequencer::scheduleStep(double nominalStart) {
-  int g = gs_;
-  const int barLen = std::max<int>(1, cur_.length);
-  if (g > 0 && g % barLen == 0 && hasNext_) {  // end of the bar: switch patterns
-    cur_ = next_;
-    hasNext_ = false;
-    g = 0;
-    gs_ = 0;
-    base_ = nominalStart;  // the new pattern's step length counts from here
-    baseIdx_ = idx_;
-  }
+  if (hasNext_ && arr_.atBarLine()) swapQueued();  // a rhythm switch: the new style starts at this bar line
 
-  StepRec rec{nominalStart, g};
+  const ArrStep a = arr_.next();
+  if (a.part < 0) {  // the ending finished (or no ending, stopped at the bar line): the run ends when this step would start
+    ending_ = true;
+    endAt_ = nominalStart;
+    return;
+  }
+  const Pattern& pat = cur_->parts[a.part];
+
+  const int spb = pat.stepsPerBeat == 3 ? 3 : 4;
+  if (spb != curSpb_) {  // the step length changes here: the timeline counts from this step
+    base_ = nominalStart;
+    baseIdx_ = idx_;
+    curSpb_ = spb;
+  }
+  schedPart_ = a.part;
+
+  StepRec rec{nominalStart, a.part, a.step, a.run};
   if (recCount_ == kRecs) {  // overflow: drop the oldest
     recHead_ = (recHead_ + 1) % kRecs;
     --recCount_;
@@ -109,20 +198,20 @@ void Sequencer::scheduleStep(double nominalStart) {
   ++recCount_;
 
   const double sps = samplesPerStep();
-  const bool swingOn = cur_.stepsPerBeat != 3 && (g & 1);
-  const double swingDelay = swingOn ? (2.0 * clampf((float)cur_.swing, 50.0f, 75.0f) / 100.0 - 1.0) * sps : 0.0;
+  const bool swingOn = spb != 3 && (a.step & 1);  // parity of the step inside the part, so a fill entered mid-bar swings right
+  const double swingDelay = swingOn ? (2.0 * clampf((float)pat.swing, 50.0f, 75.0f) / 100.0 - 1.0) * sps : 0.0;
   const double flam = kFlamSeconds * (double)sr_;
 
   bool anySolo = false;
-  const int tc = std::min<int>(cur_.trackCount, kMaxPatternTracks);
+  const int tc = std::min<int>(pat.trackCount, kMaxPatternTracks);
   for (int t = 0; t < tc; ++t)
-    if (cur_.tracks[t].kind == kDrumTrack && cur_.tracks[t].solo) anySolo = true;
+    if (pat.tracks[t].kind == kDrumTrack && pat.tracks[t].solo) anySolo = true;
 
   for (int t = 0; t < tc; ++t) {
-    const PatternTrack& tr = cur_.tracks[t];
+    const PatternTrack& tr = pat.tracks[t];
     if (tr.kind != kDrumTrack) continue;
     const int len = std::min<int>(kMaxSteps, std::max<int>(1, tr.length));
-    const Step& s = tr.steps[g % len];
+    const Step& s = tr.steps[a.run % len];
     if (!s.on) continue;
     // one roll per played step, even for muted tracks, so muting does not shift the random stream
     const bool pass = rng_.unipolar() * 100.0f < (float)s.probability;
@@ -138,17 +227,16 @@ void Sequencer::scheduleStep(double nominalStart) {
   }
 
   ++idx_;
-  ++gs_;
 }
 
 int Sequencer::advance(int n, SeqHit* out, int maxOut) {
   if (!playing_ || n <= 0) return 0;
   const int64_t endPos = pos_ + n;
-  const double sps = samplesPerStep();
   // Schedule every step whose earliest possible hit (half a step early for micro, plus the flam
   // grace) falls before the end of this span.
-  const double look = 0.5 * sps + kFlamSeconds * (double)sr_ + 2.0;
-  for (;;) {
+  while (!ending_) {
+    const double sps = samplesPerStep();
+    const double look = 0.5 * sps + kFlamSeconds * (double)sr_ + 2.0;
     const double ts = base_ + (double)(idx_ - baseIdx_) * sps;
     if (ts - look >= (double)endPos) break;
     scheduleStep(ts);
@@ -169,19 +257,31 @@ int Sequencer::advance(int n, SeqHit* out, int maxOut) {
   // The step playing now is the latest scheduled one that has started.
   while (recCount_ > 0 && recs_[recHead_].start <= (double)pos_) {
     dispStart_ = recs_[recHead_].start;
-    dispGs_ = recs_[recHead_].gs;
+    dispPart_ = recs_[recHead_].part;
+    dispStep_ = recs_[recHead_].step;
+    dispRun_ = recs_[recHead_].run;
     recHead_ = (recHead_ + 1) % kRecs;
     --recCount_;
   }
+
+  // The ending is over: the run stops once its last hits are out (a late micro or swing hit may trail the step).
+  if (ending_ && (double)pos_ >= endAt_ && (qn_ == 0 || (double)pos_ >= endAt_ + samplesPerStep())) finishRun();
   return count;
 }
 
-int Sequencer::globalStep() const { return playing_ ? dispGs_ : -1; }
+int Sequencer::part() const { return playing_ ? dispPart_ : -1; }
+int Sequencer::globalStep() const { return playing_ ? dispStep_ : -1; }
+
+int Sequencer::bar() const {
+  const int b = cur_->barSteps < 1 ? 1 : cur_->barSteps;
+  return playing_ ? dispStep_ / b : 0;
+}
 
 int Sequencer::trackStep(int t) const {
-  if (!playing_ || t < 0 || t >= std::min<int>(cur_.trackCount, kMaxPatternTracks)) return -1;
-  const int len = std::min<int>(kMaxSteps, std::max<int>(1, cur_.tracks[t].length));
-  return dispGs_ % len;
+  const Pattern& p = pattern();
+  if (!playing_ || t < 0 || t >= std::min<int>(p.trackCount, kMaxPatternTracks)) return -1;
+  const int len = std::min<int>(kMaxSteps, std::max<int>(1, p.tracks[t].length));
+  return dispRun_ % len;
 }
 
 float Sequencer::stepPhase() const {

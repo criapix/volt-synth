@@ -13,13 +13,13 @@ class FactoryKitsTest {
 
   private fun decode(f: File): DrumKitFile = DrumKitCodec.decode(f.readText(Charsets.UTF_8))
 
-  @Test fun theEightFactoryKitsArePresentInOrder() {
+  @Test fun theTenFactoryKitsArePresentInOrder() {
     assertEquals(
-      listOf("Ritmo 808", "Ritmo 909", "Linn", "DMX", "Ritmo 707", "Rock", "Jazz (baqueta)", "Jazz (escovinha)"),
+      listOf("Ritmo 808", "Ritmo 909", "Linn", "DMX", "Ritmo 707", "Rock", "Jazz (baqueta)", "Jazz (escovinha)", "Estúdio", "Latino"),
       files.map { decode(it).name },
     )
     assertEquals(
-      listOf("01-ritmo-808", "02-ritmo-909", "03-linn", "04-dmx", "05-ritmo-707", "06-rock", "07-jazz-baqueta", "08-jazz-escovinha"),
+      listOf("01-ritmo-808", "02-ritmo-909", "03-linn", "04-dmx", "05-ritmo-707", "06-rock", "07-jazz-baqueta", "08-jazz-escovinha", "09-estudio", "10-latino"),
       files.map { it.nameWithoutExtension },
     )
   }

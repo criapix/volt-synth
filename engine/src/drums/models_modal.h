@@ -24,15 +24,31 @@ struct ModalDrum {
                                             3.600f, 3.652f, 4.060f, 4.154f, 4.230f, 4.601f, 4.647f, 4.903f};
     static const int kOrder[kMembrane] = {0, 1, 2, 0, 3, 1, 4, 2, 0, 5, 3, 6, 1, 4, 7, 2};
     const float lvl = hitLevel(h);
-    const float mat = clampf(h.p[0], 0.0f, 1.0f);
-    const float hard = clampf(0.65f * h.p[1] + 0.45f * hitBright(h), 0.0f, 1.0f);
-    const float rho = 0.05f + 0.9f * clampf(h.p[2], 0.0f, 1.0f);
+    float mat = clampf(h.p[0], 0.0f, 1.0f);
+    float hard = clampf(0.65f * h.p[1] + 0.45f * hitBright(h), 0.0f, 1.0f);
+    float rho = 0.05f + 0.9f * clampf(h.p[2], 0.0f, 1.0f);
     const float shell = clampf(h.p[3], 0.0f, 1.0f);
-    const float drop = clampf(h.p[4], 0.0f, 1.0f) * 0.9f;
+    float drop = clampf(h.p[4], 0.0f, 1.0f) * 0.9f;
     const float brush = clampf(h.p[5], 0.0f, 1.0f);
-    const float damp = clampf(h.p[6], 0.0f, 1.0f);
-    const float click = clampf(h.p[7], 0.0f, 1.0f);
-    const float f0 = 60.0f * std::exp2(h.tune / 12.0f);
+    float damp = clampf(h.p[6], 0.0f, 1.0f);
+    float click = clampf(h.p[7], 0.0f, 1.0f);
+    float f0 = 60.0f * std::exp2(h.tune / 12.0f);
+    float decay = h.decay;
+    // Articulation (arranger design 6.2); 0 = open leaves everything as set.
+    switch (h.artic) {
+      case 1:  // muted: a hand on the skin, short and dull
+        decay *= 0.3f; damp = fminf(1.0f, damp + 0.55f); hard *= 0.8f; drop *= 0.4f; click *= 0.6f;
+        break;
+      case 2:  // slap: hard, bright, a snap at the edge
+        decay *= 0.55f; hard = 0.8f + 0.2f * hard; rho = 0.55f + 0.45f * rho; click = fmaxf(click, 0.45f);
+        damp = fminf(1.0f, damp + 0.25f);
+        break;
+      case 3:  // rim / bacalhau: a stick on the rim, high, woody and dry
+        f0 *= 2.2f; decay *= 0.3f; mat = 0.35f + 0.65f * mat; hard = 1.0f; rho = 0.7f; click = 0.9f;
+        damp = fminf(1.0f, damp + 0.4f); drop = 0.0f;
+        break;
+      default: break;
+    }
     const float dampK = 0.3f + 2.2f * damp;
     const float width = 1.5f + 16.0f * hard;
     const float noiseDur = brush > 0.02f ? 0.02f + 0.1f * brush : 0.0f;
@@ -43,7 +59,7 @@ struct ModalDrum {
       const float ratio = kRatio[k] + (1.0f + 0.75f * (float)k - kRatio[k]) * mat;
       ratio_[k] = ratio;
       w_[k] = kTwoPi * f0 * ratio / sr_;
-      t60[k] = fmaxf(0.01f, h.decay / (1.0f + dampK * (ratio - 1.0f)));
+      t60[k] = fmaxf(0.01f, decay / (1.0f + dampK * (ratio - 1.0f)));
       float g = std::pow(rho, (float)kOrder[k]) * std::exp(-(ratio - 1.0f) / width) / (1.0f + 0.1f * (float)k);
       if (f0 * ratio > 0.45f * sr_) g = 0.0f;
       amp[k] = g;
@@ -57,7 +73,7 @@ struct ModalDrum {
       const int k = kMembrane + j;
       w_[k] = kTwoPi * kShellHz[j] / sr_;
       ratio_[k] = 0.0f;
-      t60[k] = fmaxf(0.03f, 0.3f * h.decay);
+      t60[k] = fmaxf(0.03f, 0.3f * decay);
       amp[k] = shell * 0.4f * lvl * (j == 0 ? 1.0f : 0.7f);
     }
     const float pulse = 1.0f - brush;
@@ -72,7 +88,11 @@ struct ModalDrum {
       const float tau = fminf(t60[k] / 6.9078f, 0.5f * noiseDur);
       ng_[k] = amp[k] * brush * 1.6f / std::sqrt(fmaxf(1.0f, 0.5f * tau * sr_));
       if (t60[k] > t60Max) t60Max = t60[k];
+      // A mode is dropped from the loop once it is ~80 dB down (1.35 t60) and the noise excitation is over.
+      modeEnd_[k] = (int)((t60[k] * 1.35f + noiseDur + 0.002f) * sr_);
+      act_[k] = k;
     }
+    nAct_ = kN;
     noiseTotal_ = (int)(noiseDur * sr_);
     noiseN_ = 0;
     dropK_ = drop;
@@ -92,17 +112,22 @@ struct ModalDrum {
   float tick() {
     using namespace fmx;
     if (!run_) return 0.0f;
+    if ((age_ & 15) == 0) {  // retire the modes that have rung out
+      int n = 0;
+      for (int i = 0; i < nAct_; ++i) if (age_ < modeEnd_[act_[i]]) act_[n++] = act_[i];
+      nAct_ = n;
+    }
     if (dropOn_ && (age_ & 15) == 0) {
       const float pf = 1.0f + dropK_;
-      for (int k = 0; k < kMembrane; ++k) {
-        const float w = w_[k] * pf;
-        c_[k] = r_[k] * std::cos(w);
-        s_[k] = r_[k] * std::sin(w);
+      const bool last = dropK_ < 0.002f;
+      for (int i = 0; i < nAct_; ++i) {
+        const int k = act_[i];
+        if (k >= kMembrane) continue;
+        const float wt = (last ? w_[k] : w_[k] * pf) * kInvTwoPi;  // turns
+        c_[k] = r_[k] * detail::sinTurns(wt + 0.25f);
+        s_[k] = r_[k] * detail::sinTurns(wt);
       }
-      if (dropK_ < 0.002f) {
-        for (int k = 0; k < kMembrane; ++k) { c_[k] = r_[k] * std::cos(w_[k]); s_[k] = r_[k] * std::sin(w_[k]); }
-        dropOn_ = false;
-      }
+      if (last) dropOn_ = false;
     }
     if (dropOn_) dropK_ *= dropR_;
     float nIn = 0.0f;
@@ -113,7 +138,8 @@ struct ModalDrum {
       ++noiseN_;
     }
     float sum = 0.0f;
-    for (int k = 0; k < kN; ++k) {
+    for (int i = 0; i < nAct_; ++i) {
+      const int k = act_[i];
       const float re = c_[k] * re_[k] - s_[k] * im_[k] + (noisy ? ng_[k] * nIn : 0.0f);
       const float im = s_[k] * re_[k] + c_[k] * im_[k];
       re_[k] = re;
@@ -139,6 +165,7 @@ struct ModalDrum {
   static float fmaxf(float a, float b) { return a > b ? a : b; }
   static float fminf(float a, float b) { return a < b ? a : b; }
   float sr_ = 48000.0f;
+  int modeEnd_[kN] = {}, act_[kN] = {}, nAct_ = 0;
   float re_[kN] = {}, im_[kN] = {}, c_[kN] = {}, s_[kN] = {}, r_[kN] = {}, w_[kN] = {}, ng_[kN] = {}, ratio_[kN] = {};
   float dropK_ = 0.0f, dropR_ = 0.0f, clickAmt_ = 0.0f, clickEnv_ = 0.0f, clickR_ = 0.0f, clickLp_ = 0.0f;
   float last_ = 0.0f, fol_ = 0.0f;
@@ -158,23 +185,28 @@ struct ModalSnare {
     rng_.s = seedState(h.seed ^ 0xA5A5A5A5u);
     const float lvl = hitLevel(h);
     const float tension = clampf(h.p[0], 0.0f, 1.0f);
-    const float wires = clampf(h.p[1], 0.0f, 1.0f);
+    float wires = clampf(h.p[1], 0.0f, 1.0f);
     const float wireDecay = clampf(h.p[2], 0.0f, 1.0f);
     const float hard = clampf(h.p[3], 0.0f, 1.0f);
     const float brush = clampf(h.p[4], 0.0f, 1.0f);
-    const float rim = clampf(h.p[5], 0.0f, 1.0f);
+    float rim = clampf(h.p[5], 0.0f, 1.0f);
     const float damp = clampf(h.p[6], 0.0f, 1.0f);
+    // Articulation: 1 cross-stick (sidestick: short woody click, no wires), 2 slap of the head, 3 rimshot.
+    const bool cross = h.artic == 1;
+    if (cross) { wires = 0.0f; rim = 0.0f; }
+    if (h.artic == 3) rim = fmaxf(rim, 0.85f);
 
     HitParams d = h;
     d.tune = h.tune + 19.96f + (tension - 0.5f) * 4.0f;  // 60 Hz base -> 190 Hz base
     d.decay = h.decay * 0.6f;
     d.p[0] = 0.3f; d.p[1] = hard; d.p[2] = 0.3f; d.p[3] = 0.25f;
     d.p[4] = 0.05f; d.p[5] = brush; d.p[6] = damp; d.p[7] = 0.2f;
+    d.artic = cross ? 3 : (h.artic == 2 ? 2 : 0);
     drum_.start(d);
 
     wireGain_ = wires * 0.4f * lvl * (1.0f + 0.4f * brush);
     wireEnv_ = 1.0f;
-    wireR_ = t60Coef(h.decay * (0.15f + 0.85f * wireDecay), sr_);
+    wireR_ = t60Coef(cross ? 0.03f : h.decay * (0.15f + 0.85f * wireDecay), sr_);
     wireAtkK_ = brush > 0.02f ? std::exp(-1.0f / ((0.001f + 0.03f * brush) * sr_)) : 0.0f;
     wireAtk_ = 1.0f;
     const float g1 = 1.0f - std::exp(-kTwoPi * 1800.0f / sr_);
@@ -189,8 +221,9 @@ struct ModalSnare {
     rimRe_ = rimAmt_; rimIm_ = 0.0f;
     rimC_ = rr * std::cos(rimW); rimS_ = rr * std::sin(rimW);
     crackEnv_ = 1.0f; crackR_ = std::exp(-1.0f / (0.0012f * sr_));
-    crackAmt_ = rim * 0.35f * lvl;
+    crackAmt_ = (cross ? 0.12f : rim * 0.35f) * lvl;
     crackLp_ = 0.0f;
+    folK_ = cross ? 0.995f : 0.9992f;
     run_ = true;
   }
 
@@ -220,7 +253,7 @@ struct ModalSnare {
     lastWire_ = w;
     const float y = clampf(m + w, -1.0f, 1.0f);
     const float ay = std::fabs(w);
-    wireFol_ = ay > wireFol_ ? ay : wireFol_ * 0.9992f;
+    wireFol_ = ay > wireFol_ ? ay : wireFol_ * folK_;
     if (drum_.done() && wireFol_ < 5e-5f && wireEnv_ < 1e-3f && wireSmooth_.settled()) run_ = false;
     return y;
   }
@@ -234,7 +267,7 @@ struct ModalSnare {
   float hpG_ = 0.0f, lpG_ = 0.0f, hpL_ = 0.0f, lpL_ = 0.0f, memFol_ = 0.0f, wireFol_ = 0.0f;
   float rimAmt_ = 0.0f, rimRe_ = 0.0f, rimIm_ = 0.0f, rimC_ = 0.0f, rimS_ = 0.0f;
   float crackEnv_ = 0.0f, crackR_ = 0.0f, crackAmt_ = 0.0f, crackLp_ = 0.0f;
-  float lastWire_ = 0.0f;
+  float lastWire_ = 0.0f, folK_ = 0.9992f;
   bool run_ = false;
   fmx::Smooth wireSmooth_;
   Rng rng_;

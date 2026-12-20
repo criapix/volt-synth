@@ -2,16 +2,23 @@
 // with, writes index.html (one player per preset) and loudness.csv, and prints a table.
 // With --stress it instead holds 16 notes on every preset and prints the CPU cost, heaviest first.
 // With --drums <outDir> it renders the factory drum kits instead (see renderDrums).
-// Usage: volt_render <outDir> [--stress]   |   volt_render --drums <outDir>
+// With --ritmos <inDir> <outDir> it renders the rhythms exported by the app's RitmoExportTest (see renderRitmos).
+// With --make-sample-ritmo <file> it writes a small hand-made *.ritmo.txt (a rock rhythm on the default kit) for trying --ritmos.
+// Usage: volt_render <outDir> [--stress]   |   volt_render --drums <outDir>   |   volt_render --ritmos <inDir> <outDir>
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
+#include "drums/style.h"
 #include "drumkit_file.h"
 #include "dx7_fixtures.h"
 #include "preset_file.h"
@@ -162,8 +169,184 @@ static int renderDrums(const std::string& out) {
   return 0;
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Rhythms (arranger design): one *.ritmo.txt per rhythm, written by the app's RitmoExportTest:
+//   bpm <float>            tempo
+//   kit <258 floats>       the rhythm's kit plus its percussion, normalized 0..1 (Engine::postKit)
+//   style <ints>           the flat style encoding of drums/style.h (Ritmo.toStyleInts(1))
+// Each is played like a musician would: the intro armed, start, 2 bars of A, B (the A->B fill), 2 bars of B,
+// A (the B->A fill), 1 bar of A, FINAL, until the engine stops itself; then a short tail. Capped at 90 s.
+
+struct RitmoFile {
+  std::string id;
+  float bpm = 120.0f;
+  std::vector<float> kit;
+  std::vector<int32_t> style;
+};
+
+static bool readRitmo(const std::filesystem::path& path, RitmoFile& out) {
+  std::ifstream in(path);
+  if (!in) return false;
+  std::string line;
+  bool gotBpm = false, gotKit = false, gotStyle = false;
+  while (std::getline(in, line)) {
+    std::istringstream ss(line);
+    std::string key;
+    ss >> key;
+    if (key == "bpm") { gotBpm = (bool)(ss >> out.bpm); }
+    else if (key == "kit") { float f; while (ss >> f) out.kit.push_back(f); gotKit = !out.kit.empty(); }
+    else if (key == "style") { long long v; while (ss >> v) out.style.push_back((int32_t)v); gotStyle = !out.style.empty(); }
+  }
+  std::string name = path.filename().string();
+  const std::string suffix = ".ritmo.txt";
+  out.id = name.size() > suffix.size() ? name.substr(0, name.size() - suffix.size()) : path.stem().string();
+  return gotBpm && gotKit && gotStyle;
+}
+
+static int renderRitmos(const std::string& inDir, const std::string& outDir) {
+  namespace fs = std::filesystem;
+  std::vector<fs::path> files;
+  if (fs::is_directory(inDir))
+    for (const auto& e : fs::directory_iterator(inDir))
+      if (e.is_regular_file() && e.path().filename().string().size() > 10 &&
+          e.path().filename().string().compare(e.path().filename().string().size() - 10, 10, ".ritmo.txt") == 0)
+        files.push_back(e.path());
+  std::sort(files.begin(), files.end());
+  if (files.empty()) { std::printf("no *.ritmo.txt in %s\n", inDir.c_str()); return 1; }
+  fs::create_directories(outDir);
+  std::ofstream page(outDir + "/index.html", std::ios::binary);
+  page << "<!doctype html><meta charset=utf-8><title>Volt - ritmos</title>"
+          "<style>body{font:15px sans-serif;background:#121417;color:#e8e8e8;margin:16px}"
+          "td{padding:4px 10px;border-bottom:1px solid #262a31}audio{height:32px;width:420px}.d{color:#8a9099}</style>"
+          "<h1>Volt - ritmos</h1><p class=d>Cada ritmo: intro armada, &#9654;, 2 compassos de A, virada para B, 2 compassos de B, "
+          "virada para A, 1 compasso, FINAL.</p><table><tr><th>#<th>Ritmo<th>BPM<th>Dura&ccedil;&atilde;o (s)<th>Pico<th>Ouvir</tr>\n";
+  std::printf("rhythm                        bpm   seconds  peak\n");
+  constexpr int kChunk = 64;
+  constexpr double kCapSeconds = 90.0, kTailSeconds = 1.5;
+  int pos = 0, bad = 0;
+  for (const auto& path : files) {
+    RitmoFile rf;
+    ++pos;
+    if (!readRitmo(path, rf)) { std::printf("cannot read %s\n", path.string().c_str()); ++bad; continue; }
+    auto st = std::make_unique<drums::Style>();
+    if (!drums::decodeStyle(rf.style.data(), (int)rf.style.size(), *st)) { std::printf("%s: the style does not decode\n", rf.id.c_str()); ++bad; continue; }
+    Engine e;
+    e.setSampleRate(48000.0f);
+    const int kitCount = std::min<int>((int)rf.kit.size(), drums::kNumDrumParams);
+    if (kitCount < drums::kNumDrumParams) std::printf("%s: the kit has %d values, expected %d\n", rf.id.c_str(), (int)rf.kit.size(), drums::kNumDrumParams);
+    e.postKit(rf.kit.data(), kitCount);
+    e.postStyle(rf.style.data(), (int)rf.style.size(), false);
+    e.post({Event::DrumBpm, 0, rf.bpm});
+    float buf[2 * kChunk];
+    for (int i = 0; i < 14400 / kChunk; ++i) e.render(buf, kChunk);  // 0.3 s: the kit lands, the mix gains settle
+
+    // The timeline, in bars from the start. A command goes in 1.5 steps before the bar line it is meant for, so the
+    // arranger takes it at the bar line itself (the look-ahead has not scheduled that step yet).
+    const int bar = st->barSteps;
+    const int spb = st->parts[st->has[drums::kPartA] ? drums::kPartA : drums::kPartB].stepsPerBeat == 3 ? 3 : 4;
+    const double sps = 48000.0 * 60.0 / std::max(40.0f, std::min(240.0f, rf.bpm)) / spb;
+    const double barSamples = bar * sps;
+    auto bars = [&](int part) { return st->has[part] ? (st->parts[part].length + bar - 1) / bar : 0; };
+    const int tA = bars(drums::kPartIntro) + 2;  // B pressed so that the fill starts at this bar line
+    const int tB = tA + 1 + 2;                   // after the fill (1 bar) and 2 bars of B
+    const int tF = tB + 1 + 1;                   // after the fill (1 bar) and 1 bar of A
+    struct Cmd { double at; int cmd; };
+    const Cmd script[] = {{tA * barSamples - 1.5 * sps, drums::kCmdB}, {tB * barSamples - 1.5 * sps, drums::kCmdA},
+                          {tF * barSamples - 1.5 * sps, drums::kCmdFinal}};
+    int next = 0;
+    e.post({Event::DrumArr, drums::kCmdIntro, 0.0f});
+    e.post({Event::DrumPlay, 1, 0.0f});
+    Rendered r;
+    double runSamples = 0.0, tail = -1.0;
+    const int maxFrames = (int)(kCapSeconds * 48000.0);
+    float mx = 0.0f;
+    int32_t state[drums::kStateInts];
+    for (int done = 0; done < maxFrames; done += kChunk) {
+      if (next < 3 && runSamples >= script[next].at) { e.post({Event::DrumArr, script[next].cmd, 0.0f}); ++next; }
+      e.render(buf, kChunk);
+      runSamples += kChunk;
+      for (int i = 0; i < kChunk; ++i) { r.left.push_back(buf[2 * i]); r.right.push_back(buf[2 * i + 1]); mx = std::max(mx, std::fabs(buf[2 * i])); }
+      e.drumState(state);
+      if (tail < 0.0 && runSamples > 2 * kChunk && state[0] == 0) tail = 0.0;  // the engine stopped itself (end of FINAL)
+      if (tail >= 0.0) { tail += kChunk; if (tail >= kTailSeconds * 48000.0) break; }
+    }
+    writeWav(outDir + "/" + rf.id + ".wav", r);
+    const double secs = (double)r.left.size() / 48000.0;
+    std::printf("%-28s  %5.1f  %7.1f  %.3f%s\n", rf.id.c_str(), rf.bpm, secs, mx, tail < 0.0 ? "  (hit the 90 s cap)" : "");
+    char pk[16], sc[16], bp[16];
+    std::snprintf(pk, sizeof pk, "%.2f", mx);
+    std::snprintf(sc, sizeof sc, "%.1f", secs);
+    std::snprintf(bp, sizeof bp, "%.0f", rf.bpm);
+    page << "<tr><td>" << pos << "<td>" << html(rf.id) << "<td>" << bp << "<td>" << sc << "<td>" << pk
+         << "<td><audio controls preload=none src=\"" << rf.id << ".wav\"></audio></tr>\n";
+  }
+  page << "</table>\n";
+  std::printf("wrote %s/index.html\n", outDir.c_str());
+  return bad ? 1 : 0;
+}
+
+// A hand-made rhythm for trying --ritmos without the Gradle export: rock, 8th hats, kick/snare, 2-bar B, fills,
+// the factory defaults of the kit table.
+static int makeSampleRitmo(const std::string& file) {
+  using namespace drums;
+  auto st = std::make_unique<Style>();
+  st->barSteps = 16;
+  st->serial = 1;
+  auto track = [](Pattern& p, int voice, const char* steps, int vel = 110) {
+    const int idx = p.trackCount++;
+    p.tracks[idx].voice = (uint8_t)voice;
+    p.tracks[idx].length = p.length;
+    for (int i = 0; steps[i] && i < p.length; ++i) {
+      if (steps[i] == 'x') { p.tracks[idx].steps[i].on = 1; p.tracks[idx].steps[i].velocity = (uint8_t)vel; }
+    }
+  };
+  for (int part = 0; part < kParts; ++part) {
+    Pattern& p = st->parts[part];
+    p.length = (part == kPartIntro || part == kPartFinal || part == kPartA || part == kPartB) ? 32 : 16;
+    if (part == kPartIntro || part == kPartFinal) p.length = 16;
+    p.stepsPerBeat = 4;
+    p.swing = 50;
+    const bool b = part == kPartB, fill = part >= kPartFillAA && part <= kPartFillBB;
+    if (part == kPartIntro) { track(p, kTrHatClosed, "x.x.x.x.x.x.x.x."); track(p, kTrSnare, "............x.x.", 100); }
+    else if (fill) {
+      track(p, kTrKick, "x.......x.......");
+      track(p, kTrSnare, "........xxxxxxxx", 100);
+      track(p, kTrTomHi, "............x...", 100);
+      track(p, kTrCrash, part == kPartFillAB || part == kPartFillBB ? "x..............." : "................");
+    } else if (part == kPartFinal) { track(p, kTrKick, "x......."); p.tracks[0].length = 16; track(p, kTrSnare, "............x..."); track(p, kTrCrash, "x..............."); }
+    else {
+      const char* kick = b ? "x.....x.x.x...x.x.....x.x.x....." : "x.......x.......x.......x.......";
+      track(p, kTrKick, kick);
+      track(p, kTrSnare, "....x.......x.......x.......x...", 105);
+      track(p, kTrHatClosed, b ? "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.", 95);
+      if (b) track(p, kTrCrash, "x...............................");
+    }
+    st->has[part] = patternHasSteps(p);
+  }
+  std::vector<int32_t> v(styleInts(*st));
+  encodeStyle(*st, v.data());
+  std::ofstream f(file);
+  if (!f) { std::printf("cannot write %s\n", file.c_str()); return 1; }
+  f << "bpm 110\nkit";
+  const ParamInfo* pi = drumParams();
+  for (int i = 0; i < kNumDrumParams; ++i) f << ' ' << drumNorm(i, pi[i].def);
+  f << "\nstyle";
+  for (int32_t x : v) f << ' ' << x;
+  f << '\n';
+  std::printf("wrote %s\n", file.c_str());
+  return 0;
+}
+
 int main(int argc, char** argv) {
-  if (argc < 2) { std::printf("usage: volt_render <outDir> [--stress]  |  volt_render --drums <outDir>\n"); return 2; }
+  if (argc < 2) { std::printf("usage: volt_render <outDir> [--stress]  |  volt_render --drums <outDir>  |  volt_render --ritmos <inDir> <outDir>\n"); return 2; }
+  if (std::strcmp(argv[1], "--ritmos") == 0) {
+    if (argc < 4) { std::printf("usage: volt_render --ritmos <inDir> <outDir>\n"); return 2; }
+    return renderRitmos(argv[2], argv[3]);
+  }
+  if (std::strcmp(argv[1], "--make-sample-ritmo") == 0) {
+    if (argc < 3) { std::printf("usage: volt_render --make-sample-ritmo <file.ritmo.txt>\n"); return 2; }
+    return makeSampleRitmo(argv[2]);
+  }
   if (std::strcmp(argv[1], "--drums") == 0) {
     if (argc < 3) { std::printf("usage: volt_render --drums <outDir>\n"); return 2; }
     return renderDrums(argv[2]);

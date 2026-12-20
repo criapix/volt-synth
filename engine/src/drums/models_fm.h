@@ -1,6 +1,7 @@
 #pragma once
 #include <cmath>
 #include "drums/models.h"
+#include "drums/models_analog.h"
 #include "util.h"
 
 // FM percussion (kFm) plus the small helpers shared with models_modal.h (namespace fmx).
@@ -9,6 +10,7 @@ namespace volt::drums {
 namespace fmx {
 
 constexpr float kTwoPi = 6.28318530718f;
+constexpr float kInvTwoPi = 1.0f / 6.28318530718f;
 
 // Per-sample multiplier that takes an exponential envelope down 60 dB in t60 seconds.
 inline float t60Coef(float t60, float sr) {
@@ -66,10 +68,13 @@ struct FmPerc {
     rng_.s = seedState(h.seed);
     const float lvl = hitLevel(h);
     const float bright = 0.4f + 0.6f * hitBright(h);
-    f0_ = 200.0f * std::exp2(h.tune / 12.0f);
+    // Articulation 1 (high / closed): a fourth up and a shorter ring (agogo high bell, closed triangle).
+    const bool hi = h.artic == 1;
+    const float decay = hi ? h.decay * 0.55f : h.decay;
+    f0_ = 200.0f * std::exp2(h.tune / 12.0f) * (hi ? 1.3348f : 1.0f);
     ratioA_ = 0.5f + 7.5f * clampf(h.p[0], 0.0f, 1.0f);
     idxA_ = clampf(h.p[1], 0.0f, 1.0f) * 8.0f * bright * (h.accent ? 1.15f : 1.0f);
-    const float idxDecay = h.decay * std::fmax(0.03f, clampf(h.p[2], 0.0f, 1.0f));
+    const float idxDecay = decay * std::fmax(0.03f, clampf(h.p[2], 0.0f, 1.0f));
     fb_ = clampf(h.p[3], 0.0f, 1.0f) * 1.3f;
     noiseAmt_ = clampf(h.p[4], 0.0f, 1.0f) * 0.3f;
     const float drop = clampf(h.p[5], 0.0f, 1.0f) * 2.0f;
@@ -77,11 +82,11 @@ struct FmPerc {
     mixB_ = clampf(h.p[7], 0.0f, 1.0f) * 0.5f;
     gain_ = 0.85f * lvl;
 
-    ampEnv_ = 1.0f; ampR_ = t60Coef(h.decay, sr_);
+    ampEnv_ = 1.0f; ampR_ = t60Coef(decay, sr_);
     idxEnv_ = 1.0f; idxR_ = t60Coef(idxDecay, sr_);
     idxRB_ = t60Coef(idxDecay * 0.7f, sr_);
     idxEnvB_ = 1.0f;
-    noiseEnv_ = 1.0f; noiseR_ = t60Coef(std::fmax(0.02f, 0.4f * h.decay), sr_);
+    noiseEnv_ = 1.0f; noiseR_ = t60Coef(std::fmax(0.02f, 0.4f * decay), sr_);
     dropK_ = drop; dropR_ = std::exp(-1.0f / (0.03f * sr_));
     phCA_ = phMA_ = phCB_ = phMB_ = 0.0f;
     mPrevA_ = mPrevB_ = 0.0f;
@@ -95,13 +100,13 @@ struct FmPerc {
     dropK_ *= dropR_;
     const float inc = f0_ * fm / sr_;
     // Pair A
-    const float mA = std::sin(kTwoPi * phMA_ + fb_ * mPrevA_);
+    const float mA = detail::sinTurns(phMA_ + fb_ * mPrevA_ * kInvTwoPi);
     mPrevA_ = mA;
-    const float a = std::sin(kTwoPi * phCA_ + idxA_ * idxEnv_ * mA);
+    const float a = detail::sinTurns(phCA_ + idxA_ * idxEnv_ * mA * kInvTwoPi);
     // Pair B (inharmonic)
-    const float mB = std::sin(kTwoPi * phMB_ + fb_ * mPrevB_);
+    const float mB = detail::sinTurns(phMB_ + fb_ * mPrevB_ * kInvTwoPi);
     mPrevB_ = mB;
-    const float b = std::sin(kTwoPi * phCB_ + 0.7f * idxA_ * idxEnvB_ * mB);
+    const float b = detail::sinTurns(phCB_ + 0.7f * idxA_ * idxEnvB_ * mB * kInvTwoPi);
     phCA_ = wrap(phCA_ + inc);
     phMA_ = wrap(phMA_ + inc * ratioA_);
     phCB_ = wrap(phCB_ + inc * ratioB_);

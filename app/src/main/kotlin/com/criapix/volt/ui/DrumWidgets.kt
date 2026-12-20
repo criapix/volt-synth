@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.criapix.volt.Curve
 import com.criapix.volt.drums.DrumState
+import com.criapix.volt.midi.MidiAction
+import com.criapix.volt.midi.Target
 import kotlin.math.abs
 
 /** A small button of the BATERIA screen. */
@@ -108,29 +110,28 @@ fun BpmControl(drums: DrumState, onTap: () -> Unit, modifier: Modifier = Modifie
 @Composable
 fun PlayButton(drums: DrumState, onStep: () -> Unit, modifier: Modifier = Modifier, height: Dp = 36.dp) {
   val playing by drums.playing.collectAsStateWithLifecycle()
-  DrumButton(
-    if (playing) "■" else "▶", modifier, fill = if (playing) VoltColors.accent else VoltColors.raised,
-    color = if (playing) Color.Black else VoltColors.text, width = 38.dp, height = height,
-    onClick = { drums.setPlaying(!playing); onStep() },
-  )
+  // One button, two MIDI actions: the one it would do now.
+  LearnTarget(Target.Action(if (playing) MidiAction.DRUM_STOP else MidiAction.DRUM_PLAY), modifier) {
+    DrumButton(
+      if (playing) "■" else "▶", fill = if (playing) VoltColors.accent else VoltColors.raised,
+      color = if (playing) Color.Black else VoltColors.text, width = 38.dp, height = height,
+      onClick = { drums.setPlaying(!playing); onStep() },
+    )
+  }
 }
 
 /**
- * The compact drum transport: play/stop, BPM and the pattern number. [full] false (the synth screens' top bar,
+ * The compact drum transport: play/stop and BPM. [full] false (the synth screens' top bar,
  * where the preset name needs the room) shows only play/stop.
  */
 @Composable
 fun DrumTransport(drums: DrumState, onStep: () -> Unit, full: Boolean = true) {
   var bpmDialog by remember { mutableStateOf(false) }
-  var patterns by remember { mutableStateOf(false) }
-  val idx by drums.patternIndex.collectAsStateWithLifecycle()
   Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
     PlayButton(drums, onStep, height = 34.dp)
     if (full) BpmControl(drums, onTap = { bpmDialog = true })
-    if (full) DrumButton("P${DrumUi.patternLabel(idx)}", width = 46.dp, height = 34.dp, onClick = { patterns = true })
   }
   if (bpmDialog) BpmDialog(drums, onClose = { bpmDialog = false })
-  if (patterns) PatternDialog(drums, onClose = { patterns = false })
 }
 
 /** A knob bound to one parameter of the drum table. */

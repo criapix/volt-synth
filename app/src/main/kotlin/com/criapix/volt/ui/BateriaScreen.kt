@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,57 +56,89 @@ import kotlin.math.roundToInt
 private val EMPTY_CELL = Color(0xFF1F2329)
 private val EMPTY_BEAT = Color(0xFF2A2F37)
 
-/** The BATERIA screen: kit and transport on top, the 12-track step grid on the left, the 12 pads on the right. */
+/** Below this width the top rows tighten up, like the top bar (a Galaxy S25 Ultra in landscape gives about 800 dp, the emulator 914). */
+private val COMPACT_WIDTH = 900.dp
+
+/**
+ * The BATERIA screen: rhythm, kit and transport on top, the arranger buttons and the part tabs, then the step grid
+ * (the part being edited) on the left and the pads on the right. BATERIA | PERCUSSÃO chooses tracks 1..10 or P1..P6.
+ */
 @Composable
 fun BateriaScreen(drums: DrumState, onStep: () -> Unit) {
   var editor by rememberSaveable { mutableStateOf(-1) }  // track whose piece editor is open
   var kitCard by rememberSaveable { mutableStateOf(false) }
-  var picker by remember { mutableStateOf(false) }
-  var patterns by remember { mutableStateOf(false) }
+  var kitPicker by remember { mutableStateOf(false) }
+  var ritmoPicker by remember { mutableStateOf(false) }
   var bpmDialog by remember { mutableStateOf(false) }
   var detail by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+  val perc by drums.showPerc.collectAsStateWithLifecycle()
 
-  Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    TopRow(drums, onStep, onKit = { picker = true }, onKitCard = { kitCard = true }, onPatterns = { patterns = true }, onBpm = { bpmDialog = true })
-    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      StepGrid(
-        drums, onStep, onDetail = { t, s -> drums.selectTrack(t); detail = t to s },
-        onEditor = { drums.selectTrack(it); editor = it }, modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-      PadArea(drums, Modifier.width(236.dp).fillMaxHeight())
+  BoxWithConstraints(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalCompactBar provides (maxWidth < COMPACT_WIDTH)) {
+      Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TopRow(drums, onStep, onRitmo = { ritmoPicker = true }, onKit = { kitPicker = true }, onKitCard = { kitCard = true }, onBpm = { bpmDialog = true })
+        ArrangerBar(drums, onStep, Modifier.fillMaxWidth(), height = 34.dp)
+        Row(Modifier.fillMaxWidth().height(30.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          PartTabs(drums, onStep, Modifier.weight(1f), height = 30.dp)
+          MiniSegment(listOf("BATERIA", "PERCUSSÃO"), if (perc) 1 else 0) { drums.setShowPerc(it == 1); onStep() }
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          StepGrid(
+            drums, perc, onStep, onDetail = { t, s -> drums.selectTrack(t); detail = t to s },
+            onEditor = { drums.selectTrack(it); editor = it }, modifier = Modifier.weight(1f).fillMaxHeight(),
+          )
+          PadArea(drums, perc, Modifier.width(236.dp).fillMaxHeight())
+        }
+      }
     }
   }
-  if (picker) KitPickerDialog(drums, onClose = { picker = false })
+  if (kitPicker) KitPickerDialog(drums, onClose = { kitPicker = false })
+  if (ritmoPicker) RitmoPickerDialog(drums, onClose = { ritmoPicker = false })
   if (kitCard) KitCardDialog(drums, onStep, onClose = { kitCard = false })
-  if (patterns) PatternDialog(drums, onClose = { patterns = false })
   if (bpmDialog) BpmDialog(drums, onClose = { bpmDialog = false })
   if (editor >= 0) PieceEditorDialog(drums, editor, onStep, onClose = { editor = -1 })
   detail?.let { (t, s) -> StepDetailDialog(drums, t, s, onClose = { detail = null }) }
 }
 
 @Composable
-private fun TopRow(drums: DrumState, onStep: () -> Unit, onKit: () -> Unit, onKitCard: () -> Unit, onPatterns: () -> Unit, onBpm: () -> Unit) {
+private fun TopRow(drums: DrumState, onStep: () -> Unit, onRitmo: () -> Unit, onKit: () -> Unit, onKitCard: () -> Unit, onBpm: () -> Unit) {
+  val compact = LocalCompactBar.current
+  val ritmo by drums.ritmo.collectAsStateWithLifecycle()
   val kit by drums.kit.collectAsStateWithLifecycle()
   val dirty by drums.kitDirty.collectAsStateWithLifecycle()
+  val lock by drums.kitLock.collectAsStateWithLifecycle()
   val pattern by drums.pattern.collectAsStateWithLifecycle()
-  val idx by drums.patternIndex.collectAsStateWithLifecycle()
   val rec by drums.rec.collectAsStateWithLifecycle()
   val triplets = pattern.stepsPerBeat == 3
-  Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(
-      Modifier.weight(1f).height(38.dp).background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable(onClick = onKit).padding(horizontal = 9.dp),
+      Modifier.weight(1.1f).height(38.dp).background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable(onClick = onRitmo).padding(horizontal = 9.dp),
       verticalArrangement = Arrangement.Center,
     ) {
-      Text("KIT", fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp, color = VoltColors.dim)
+      Text("RITMO", fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp, color = VoltColors.dim)
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(kit?.name ?: "—", fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (dirty) Text("  •", fontSize = 12.sp, color = VoltColors.accent)
+        Text(ritmo?.name ?: "—", fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(" ▾", fontSize = 12.sp, color = VoltColors.dim)
       }
     }
-    DrumButton("AJUSTAR KIT", onClick = onKitCard)
-    DrumButton("◀", width = 34.dp, onClick = { drums.selectPattern(idx - 1); onStep() })
-    DrumButton("PADRÃO ${DrumUi.patternLabel(idx)}", width = 88.dp, onClick = onPatterns)
-    DrumButton("▶", width = 34.dp, onClick = { drums.selectPattern(idx + 1); onStep() })
+    Row(
+      Modifier.weight(1f).height(38.dp).background(VoltColors.raised, RoundedCornerShape(8.dp)),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Column(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onKit).padding(start = 9.dp), verticalArrangement = Arrangement.Center) {
+        Text("KIT", fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp, color = VoltColors.dim)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(kit?.name ?: "—", fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+          if (dirty) Text("  •", fontSize = 12.sp, color = VoltColors.accent)
+        }
+      }
+      // The lock: closed, a rhythm changes only P1..P6 and keeps this kit.
+      Box(
+        Modifier.width(34.dp).fillMaxHeight().clickable { drums.setKitLock(!lock); onStep() },
+        contentAlignment = Alignment.Center,
+      ) { Text(if (lock) "🔒" else "🔓", fontSize = 15.sp, color = if (lock) VoltColors.accent else VoltColors.dim) }
+    }
+    DrumButton(if (compact) "AJUSTAR" else "AJUSTAR KIT", onClick = onKitCard)
     BpmControl(drums, onTap = onBpm)
     DragValueBox(
       "SWING", "${pattern.swing} %", start = { drums.pattern.value.swing.toFloat() }, min = 50f, max = 75f, dpPerUnit = 6f,
@@ -126,22 +160,27 @@ private fun TopRow(drums: DrumState, onStep: () -> Unit, onKit: () -> Unit, onKi
   }
 }
 
-/** Track names with M and S on the left, the step grid (one canvas) on the right. */
+/** Track names with M and S on the left, the step grid (one canvas) on the right: the 10 drum rows, or P1..P6 with [perc]. */
 @Composable
 private fun StepGrid(
-  drums: DrumState, onStep: () -> Unit, onDetail: (Int, Int) -> Unit, onEditor: (Int) -> Unit, modifier: Modifier,
+  drums: DrumState, perc: Boolean, onStep: () -> Unit, onDetail: (Int, Int) -> Unit, onEditor: (Int) -> Unit, modifier: Modifier,
 ) {
   val pattern by drums.pattern.collectAsStateWithLifecycle()
+  val ritmo by drums.ritmo.collectAsStateWithLifecycle()
   val selected by drums.selectedTrack.collectAsStateWithLifecycle()
   val frame = LocalFrame.current
+  val first = DrumUi.firstTrack(perc)
+  val count = DrumUi.trackCount(perc)
   val currentPattern by rememberUpdatedState(pattern)
+  val currentFirst by rememberUpdatedState(first)
+  val currentCount by rememberUpdatedState(count)
   val currentStep by rememberUpdatedState(onStep)
   val currentDetail by rememberUpdatedState(onDetail)
   val byVoice = remember(pattern) { Array(DrumTracks.COUNT) { v -> pattern.tracks.firstOrNull { it.voice == v } } }
 
   Row(modifier.background(VoltColors.panel, RoundedCornerShape(10.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
     Column(Modifier.width(92.dp).fillMaxHeight()) {
-      for (t in 0 until DrumTracks.COUNT) {
+      for (t in first until first + count) {
         val tr = byVoice[t]
         val hue = Hues.drum(t)
         Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 0.75.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -149,7 +188,15 @@ private fun StepGrid(
             Modifier.weight(1f).fillMaxHeight().background(if (t == selected) Hues.mix(VoltColors.panel, hue, 0.25f) else Color.Transparent, RoundedCornerShape(4.dp))
               .pointerInput(t) { detectTapGestures(onTap = { drums.selectTrack(t) }, onLongPress = { onEditor(t) }) },
             contentAlignment = Alignment.CenterStart,
-          ) { Text(DrumTracks.SHORT[t], fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = hue, modifier = Modifier.padding(start = 3.dp), maxLines = 1) }
+          ) {
+            Column(Modifier.padding(start = 3.dp)) {
+              Text(DrumUi.rowLabel(t), fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = hue, maxLines = 1)
+              // The sound the rhythm gave this percussion slot (null: the kit's own sound, no name).
+              if (perc) ritmo?.perc?.getOrNull(t - DrumTracks.PERC_FIRST)?.let {
+                Text(it, fontSize = 8.sp, lineHeight = 10.sp, color = VoltColors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              }
+            }
+          }
           MiniToggle("M", tr?.mute == true, VoltColors.danger) { drums.setMute(t, !(tr?.mute ?: false)); onStep() }
           MiniToggle("S", tr?.solo == true, VoltColors.accent2) { drums.setSolo(t, !(tr?.solo ?: false)); onStep() }
         }
@@ -161,9 +208,10 @@ private fun StepGrid(
           val down = awaitFirstDown(requireUnconsumed = false)
           val pat = currentPattern
           val cellW = size.width.toFloat() / pat.length
-          val rowH = size.height.toFloat() / DrumTracks.COUNT
+          val rows = currentCount
+          val rowH = size.height.toFloat() / rows
           fun cellAt(x: Float, y: Float): Pair<Int, Int>? {
-            val r = DrumUi.rowAt(y, rowH) ?: return null
+            val r = (DrumUi.rowAt(y, rowH, rows) ?: return null) + currentFirst
             val len = min(currentPattern.tracks.firstOrNull { it.voice == r }?.length ?: 0, currentPattern.length)
             val s = DrumUi.stepAt(x, cellW, len) ?: return null
             return r to s
@@ -208,7 +256,7 @@ private fun StepGrid(
       },
     ) {
       frame?.value  // repaints every frame: the current step moves with the engine
-      drawGrid(pattern, drums.view.value, selected, byVoice)
+      drawGrid(pattern, drums.view.value, selected, byVoice, first, count)
     }
   }
 }
@@ -221,20 +269,20 @@ private fun MiniToggle(text: String, on: Boolean, hue: Color, onClick: () -> Uni
   ) { Text(text, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = if (on) Color.Black else VoltColors.dim) }
 }
 
-private fun DrawScope.drawGrid(pattern: Pattern, view: EngineView, selected: Int, byVoice: Array<Track?>) {
+private fun DrawScope.drawGrid(pattern: Pattern, view: EngineView, selected: Int, byVoice: Array<Track?>, first: Int, count: Int) {
   val cols = pattern.length
   val cellW = size.width / cols
-  val rowH = size.height / DrumTracks.COUNT
+  val rowH = size.height / count
   val gap = 1.5.dp.toPx()
   val corner = CornerRadius(3.dp.toPx())
   val anySolo = pattern.tracks.any { it.solo }
-  for (r in 0 until DrumTracks.COUNT) {
+  for (r in first until first + count) {
     val t = byVoice[r] ?: continue
     val hue = Hues.drum(r)
     val silent = t.mute || (anySolo && !t.solo)
     val len = min(t.length, cols)
     val current = view.steps[r]
-    val y = r * rowH + gap / 2
+    val y = (r - first) * rowH + gap / 2
     val ch = rowH - gap
     for (s in 0 until cols) {
       val x = s * cellW + gap / 2
@@ -254,6 +302,8 @@ private fun DrawScope.drawGrid(pattern: Pattern, view: EngineView, selected: Int
           val rx = x + dx + cw * k / st.ratchet
           drawLine(Color.Black.copy(alpha = 0.55f), Offset(rx, y + 2f), Offset(rx, y + ch - 2f), 1.5f)
         }
+        // Articulation: one dark dot per level (1..3) in the top right corner.
+        for (k in 0 until st.artic) drawCircle(Color.Black.copy(alpha = 0.8f), 1.6.dp.toPx(), Offset(x + dx + cw - 3.dp.toPx() - k * 4.dp.toPx(), y + 3.5.dp.toPx()))
         if (st.flam) drawCircle(Color.White, 2.dp.toPx(), Offset(x + dx + 4.dp.toPx(), y + ch / 2))
         if (st.probability < 100) drawRect(Color.White.copy(alpha = 0.85f), Offset(x + dx, y + ch - 2.dp.toPx()), Size(cw * st.probability / 100f, 2.dp.toPx()))
       }
@@ -265,14 +315,18 @@ private fun DrawScope.drawGrid(pattern: Pattern, view: EngineView, selected: Int
   }
 }
 
-/** The 12 pads (2 rows of 6): the height of the touch sets the velocity; each glows with its voice and flashes on every hit. */
+/** The pads (2 rows: 5 drum pads or 3 percussion pads each): the height of the touch sets the velocity; each glows with its voice and flashes on every hit. */
 @Composable
-private fun PadArea(drums: DrumState, modifier: Modifier) {
+private fun PadArea(drums: DrumState, perc: Boolean, modifier: Modifier) {
   val frame = LocalFrame.current
   val selected by drums.selectedTrack.collectAsStateWithLifecycle()
   val flash = remember { FloatArray(DrumTracks.COUNT) }
   val seen = remember { IntArray(DrumTracks.COUNT) { Int.MIN_VALUE } }
   var pressed by remember { mutableStateOf(emptySet<Int>()) }
+  val first = DrumUi.firstTrack(perc)
+  val cols = DrumUi.padCols(perc)
+  val currentFirst by rememberUpdatedState(first)
+  val currentCols by rememberUpdatedState(cols)
   Box(modifier.background(VoltColors.panel, RoundedCornerShape(10.dp)).padding(3.dp)) {
     Canvas(
       Modifier.fillMaxSize().pointerInput(Unit) {
@@ -284,12 +338,13 @@ private fun PadArea(drums: DrumState, modifier: Modifier) {
               for (c in ev.changes) {
                 if (c.pressed && c.id !in down) {
                   val w = size.width.toFloat(); val h = size.height.toFloat()
-                  val t = DrumUi.padAt(c.position.x, c.position.y, w, h)
-                  if (t != null) {
+                  val idx = DrumUi.padAt(c.position.x, c.position.y, w, h, currentCols)
+                  if (idx != null) {
+                    val t = currentFirst + idx
                     down[c.id] = t
                     val padH = h / DrumUi.PAD_ROWS
                     drums.selectTrack(t)
-                    drums.pad(t, DrumUi.padVelocity(c.position.y - (t / DrumUi.PAD_COLS) * padH, padH))
+                    drums.pad(t, DrumUi.padVelocity(c.position.y - (idx / currentCols) * padH, padH))
                   }
                 } else if (!c.pressed) down.remove(c.id)
                 c.consume()
@@ -302,17 +357,20 @@ private fun PadArea(drums: DrumState, modifier: Modifier) {
     ) {
       frame?.value
       val v = drums.view.value
-      val pw = size.width / DrumUi.PAD_COLS
+      val pw = size.width / cols
       val ph = size.height / DrumUi.PAD_ROWS
       val gap = 2.dp.toPx()
-      for (t in 0 until DrumTracks.COUNT) {
+      for (t in 0 until DrumTracks.COUNT) {  // the flash of every track keeps decaying, shown or not
         flash[t] = DrumUi.flashNext(flash[t], seen[t] != Int.MIN_VALUE && v.hits[t] != seen[t])
         seen[t] = v.hits[t]
+      }
+      for (i in 0 until DrumUi.trackCount(perc)) {
+        val t = first + i
         val hue = Hues.drum(t)
         val glow = (v.levels[t] * 1.5f).coerceIn(0f, 1f)
         val lit = if (t in pressed) 1f else maxOf(flash[t], glow * 0.7f)
-        val x = (t % DrumUi.PAD_COLS) * pw + gap
-        val y = (t / DrumUi.PAD_COLS) * ph + gap
+        val x = (i % cols) * pw + gap
+        val y = (i / cols) * ph + gap
         val sz = Size(pw - 2 * gap, ph - 2 * gap)
         val corner = CornerRadius(8.dp.toPx())
         drawRoundRect(Hues.mix(Hues.mix(VoltColors.raised, hue, 0.12f), hue, lit * 0.85f), Offset(x, y), sz, corner)
@@ -323,11 +381,11 @@ private fun PadArea(drums: DrumState, modifier: Modifier) {
     Column(Modifier.fillMaxSize()) {
       for (row in 0 until DrumUi.PAD_ROWS) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
-          for (col in 0 until DrumUi.PAD_COLS) {
-            val t = row * DrumUi.PAD_COLS + col
+          for (col in 0 until cols) {
+            val t = first + row * cols + col
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
               Text(
-                DrumTracks.SHORT[t], fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                DrumUi.rowLabel(t), fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 color = VoltColors.text, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 4.dp),
               )
             }

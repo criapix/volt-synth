@@ -1,0 +1,79 @@
+# Passos = 16: um compasso de 16 semicolcheias (dois compassos 2/4 em semicolcheias; a pulsação cai nos passos 0, 4, 8, 12). Samba de partido: surdo marca (m no 1, aberto no 2), tamborim em teleco-teco, pandeiro e ganza em semicolcheias.
+nome = Samba
+categoria = Brasil
+bpm = 100
+compasso = 2/4
+passos = 16
+batida = 4
+swing = 52
+kit = 10-latino
+P1 = surdo
+P2 = tamborim
+P3 = pandeiro
+P4 = ganza
+P5 = agogo
+P6 = cuica
+
+[INTRO]
+CX   ................|....M...M.M.MmMM
+ATQ  X...............|................
+P1   m...X...m...X...|m...X...m...X...
+P2   ................|X.xx.xX.X.xx.xX.
+P3   ................|x.smxsmsx.smxsms
+
+[A]
+BUM  x...g...x...g...
+P1   m...X...m...X...
+P2   X.xx.xX.X.xx.x.X
+P3   x.smxsmsx.smxsms
+P4   xmxmxmxmxmxmxmxm
+
+[B]
+BUM  x...x...x...x...
+P1   m...X...m..mX..X
+P2   X.xxxxX.X.xxxxX.
+P3   x.smxsmsx.smxsms
+P4   XmxmXmxmXmxmXmxm
+P5   x.xm.xm.x.xm.xm.
+P6   ....x.m.....x.m.
+
+[AA]
+BUM  x...g...........
+P1   m...X...m.m.X.X.
+P2   X.xx.xX.X.xxxxxX
+P3   x.smxsmsxsxsxsxs
+P4   xmxmxmxmXmXmXmXm
+
+[AB]
+BUM  x...g...........
+CX   ..........mmMMMM
+P1   m...X...mmmmXXXX
+P2   X.xx.xX.X.X.xxXX
+P3   x.smxsmsxsxsxsxs
+P4   xmxmxmxm........
+
+[BA]
+BUM  x...x...........
+P1   m...X...m...X.X.
+P2   X.xxxxX.X.x.x...
+P3   x.smxsms........
+P4   XmxmXmxm........
+P5   x.xm.xm.x.......
+P6   ....x.m.........
+
+[BB]
+BUM  x...x...........
+P1   m...X...m.m.XXXX
+P2   X.xxxxX.XxXxXxXX
+P3   x.smxsmsxsmsxsms
+P4   XmxmXmxm........
+P5   x.xm.xm.xxmmxxmm
+P6   ....x.m.........
+
+[FINAL]
+BUM  x...g...x...g...|X...............
+ATQ  ................|X...............
+P1   m...X...m...X...|X...............
+P2   X.xx.xX.X.xx.x.X|X...............
+P3   x.smxsmsx.smxsms|x...............
+P4   xmxmxmxmxmxmxmxm|................

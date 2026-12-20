@@ -206,14 +206,14 @@ TEST(seq_polyrhythm_16_and_12_realign_at_48) {
   for (const Got& x : a) for (const Got& y : b) if (x.at == y.at) ++coincide;
   CHECK(coincide == 2);  // only at 0 and 48
 
-  CHECK(r.seq.globalStep() == 48);
+  CHECK(r.seq.globalStep() == 0);  // the step inside the part (a 16-step bar); the tracks wrap the run counter (48)
   CHECK(r.seq.trackStep(0) == 0);
   CHECK(r.seq.trackStep(1) == 0);
   Run s;
   s.seq.setPattern(p);
   s.seq.start();
   s.until(rnd(20.5 * sps));
-  CHECK(s.seq.globalStep() == 20);
+  CHECK(s.seq.globalStep() == 4);
   CHECK(s.seq.trackStep(0) == 4);
   CHECK(s.seq.trackStep(1) == 8);
   CHECK(s.seq.trackStep(5) == -1);
@@ -419,10 +419,10 @@ TEST(seq_stop_applies_a_pending_queued_switch) {
 }
 
 TEST(seq_worst_case_pattern_loses_no_hit) {
-  // 12 tracks, ratchet 4 + flam + micro +50 % at 240 BPM (3000 samples a step): 60 hits per step.
+  // 16 tracks, ratchet 4 + flam + micro +50 % at 240 BPM (3000 samples a step): 80 hits per step.
   Run r(240.0f);
-  Pattern p = makePattern(12);
-  for (int t = 0; t < 12; ++t) {
+  Pattern p = makePattern(16);
+  for (int t = 0; t < 16; ++t) {
     allOn(p, t);
     for (int i = 0; i < kMaxSteps; ++i) { p.tracks[t].steps[i].ratchet = 4; p.tracks[t].steps[i].flam = 1; p.tracks[t].steps[i].micro = 50; }
   }
@@ -436,7 +436,7 @@ TEST(seq_worst_case_pattern_loses_no_hit) {
     if (base - 960 < r.pos) ++expect;
     for (int k = 0; k < 4; ++k) if (base + 750LL * k < r.pos) ++expect;
   }
-  CHECK((int64_t)r.got.size() == expect * 12);
+  CHECK((int64_t)r.got.size() == expect * 16);
   CHECK(r.orderOk && r.rangeOk);
 }
 

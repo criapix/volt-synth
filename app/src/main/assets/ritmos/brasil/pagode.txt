@@ -1,0 +1,81 @@
+# Passos = 16: um compasso de 16 semicolcheias (dois compassos 2/4 em semicolcheias; a pulsação cai nos passos 0, 4, 8, 12). Pagode de fundo de quintal: tantã (surdo-2) em 3-3-2, repique de mão com fantasmas, pandeiro e ganza; B abre o agogô.
+nome = Pagode
+categoria = Brasil
+bpm = 92
+compasso = 2/4
+passos = 16
+batida = 4
+swing = 54
+kit = 10-latino
+P1 = surdo-2
+P2 = repique
+P3 = pandeiro
+P4 = tamborim
+P5 = ganza
+P6 = agogo
+
+[INTRO]
+P1   ................|m..x..x.m..x..x.
+P2   ................|..g.X.g...g.X.g.
+P3   x.smxsmsx.smxsms|x.smxsmsx.smxsms
+P4   ................|x.xx.x..x.xx.x..
+P5   xmxmxmxmxmxmxmxm|xmxmxmxmxmxmxmxm
+
+[A]
+BUM  x.....g.x.....g.
+P1   m..x..x.m..x..x.
+P2   ..g.X.g...g.X.g.
+P3   x.sm.smsx.sm.sms
+P4   x.xx.x..x.xx.x..
+P5   xmxmxmxmxmxmxmxm
+
+[B]
+BUM  x.....g.x..x..g.
+P1   m..x..xxm..x..x.
+P2   x.g.X.gxx.g.X.gx
+P3   x.smxsmsx.smxsms
+P4   x.xx.xx.x.xx.xx.
+P5   xmxmxmxmxmxmxmxm
+P6   x.xm.xm.x.xm.xm.
+
+[AA]
+BUM  x.....g.........
+P1   m..x..x.m..x.xxx
+P2   ..g.X.g.x.x.X.XX
+P3   x.sm.smsxsxsxsxs
+P4   x.xx.x..........
+P5   xmxmxmxm........
+
+[AB]
+BUM  x.....g.........
+P1   m..x..x.mmxxXXXX
+P2   ..g.X.g.xxxxXXXX
+P3   x.sm.smsxsxsxsxs
+P4   x.xx.x..........
+P5   xmxmxmxm........
+
+[BA]
+BUM  x.....g.........
+P1   m..x..xx........
+P2   x.g.X.gxx.X.x...
+P3   x.smxsmsx.sm....
+P4   x.xx.xx.........
+P5   xmxmxmxm........
+P6   x.xm.xm.........
+
+[BB]
+BUM  x.....g.........
+P1   m..x..xx........
+P2   x.g.X.gxxxXxxxXX
+P3   x.smxsms........
+P4   x.xx.xx.xxxxxxXX
+P5   xmxmxmxm........
+P6   x.xm.xm.xxmmxxmm
+
+[FINAL]
+BUM  x.....g.x.....g.|x...............
+P1   m..x..x.m..x..x.|X...............
+P2   ..g.X.g...g.X.g.|X...............
+P3   x.sm.smsx.sm.sms|x...............
+P4   x.xx.x..x.xx.x..|X...............
+P5   xmxmxmxmxmxmxmxm|................

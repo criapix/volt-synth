@@ -1,0 +1,58 @@
+# Jazz swing: spang-a-lang no prato, chimbal com o pé no 2 e no 4, bumbo em pluma, caixa com fantasmas.
+nome = Jazz swing
+categoria = Latino e Jazz
+bpm = 140
+compasso = 4/4
+passos = 12
+batida = 3
+swing = 50
+kit = 07-jazz-baqueta
+
+[INTRO]
+CND  x..x.xx..x.x|x..x.xx..x.x
+CHF  ...x.....x..|...x.....x..
+BUM  g..g..g..g..|g..g..g..g..
+CX   ............|..g......g..
+
+[A]
+CND  x..X.xx..X.x|x..X.xx..X.x
+CHF  ...x.....x..|...x.....x..
+BUM  g..g..g..g..|g..g..g..g..
+CX   ..g......g..|.....g.....g
+
+[B]
+CND  X..X.xX..X.X|X..X.xX..X.X
+CHF  ...x.....x..|...x.....x..
+BUM  x..x..x..x..|x..x..x..x..
+ATQ  X...........|............
+CX   ..g..g..x.g.|..g.x...g.x.
+
+[AA]
+CND  x..x.xx.....
+BUM  g..g..g.....
+CX   ........g.xg
+
+[AB]
+CND  x..x.x......
+BUM  x..........x
+CX   x.gx.gx.gx.x
+TA   .....x..x...
+
+[BA]
+CND  x..x.xx.....
+BUM  x..x..x.....
+CX   x.xx.xx.xg.g
+TM   ......x.x.x.
+
+[BB]
+CND  x..x.x......
+BUM  x..x..x.....
+CX   x.gx.gx.gx.x
+TG   .....x.x.x.x
+
+[FINAL]
+CND  x..X.xx..X.x|............
+CHF  ...x.....x..|............
+BUM  g..g..g..g..|X...........
+CX   ..g......g..|X...........
+ATQ  ............|X...........

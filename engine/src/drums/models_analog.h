@@ -274,6 +274,16 @@ struct SnareAnalog {
     smooth_ = 0.0f;
     nGain_ = p2 * 0.35f;
     gain_ = 0.8f * velocityGain(h.velocity, h.accent);
+    if (h.artic == 1) {  // cross-stick: a short woody click, almost no wires
+      f1_ *= 1.7f;
+      f2_ = f1_ * 2.4f;
+      g1_ = 0.5f; g2_ = 0.35f;
+      pitchExtra_ = 0.0f;
+      tCoef_ = decayCoef(h.sr, clampf(h.decay * 0.12f, 0.02f, 0.07f));
+      nCoef_ = decayCoef(h.sr, 0.012f);
+      nGain_ = 0.05f + 0.05f * p2;
+      gain_ *= 0.85f;
+    }
   }
   float tick() {
     using namespace detail;
@@ -481,12 +491,13 @@ struct Cowbell {
     dtB_ = clampf(800.0f * k / h.sr, 1e-5f, 0.45f);
     phA_ = phB_ = 0.0f;
     const float p1 = clampf(h.p[0], 0.0f, 1.0f), p2 = clampf(h.p[1], 0.0f, 1.0f), p3 = clampf(h.p[2], 0.0f, 1.0f);
-    bp_.bandpass(h.sr, 400.0f * std::exp2(p1 * 3.0f) * k * (0.92f + 0.16f * brightness(h.velocity, h.accent)), 2.5f);
+    bp_.bandpass(h.sr, 400.0f * std::exp2(p1 * 3.0f) * k * (0.92f + 0.16f * brightness(h.velocity, h.accent)) * (h.artic == 1 ? 0.85f : 1.0f), 2.5f);
     bp_.clear();
     fast_ = 1.0f;
     body_ = 1.0f;
-    fCoef_ = tauCoef(h.sr, 0.012f);
-    bCoef_ = decayCoef(h.sr, h.decay);
+    const bool muted = h.artic == 1;  // muted: a hand on the bell, short and a little duller
+    fCoef_ = tauCoef(h.sr, muted ? 0.006f : 0.012f);
+    bCoef_ = decayCoef(h.sr, muted ? h.decay * 0.25f : h.decay);
     fLvl_ = 0.3f + 0.7f * p2;
     bLvl_ = 0.2f + 0.8f * p3;
     atk_ = 0.0f;
@@ -526,8 +537,9 @@ struct Rim {
     if (rng_.s == 0) rng_.s = 1;
     const float p1 = clampf(h.p[0], 0.0f, 1.0f), p2 = clampf(h.p[1], 0.0f, 1.0f), p3 = clampf(h.p[2], 0.0f, 1.0f);
     const float k = semis(h.tune) * std::exp2((p1 - 0.5f) * 0.8f) * (0.95f + 0.1f * brightness(h.velocity, h.accent));
-    setRes(a_, h.sr, 1700.0f * k * (1.0f + 0.4f * p3), 0.02f + 0.12f * p3);
-    setRes(b_, h.sr, 500.0f * k, 0.04f);
+    const float mute = h.artic == 1 ? 0.3f : 1.0f;  // muted: the ring is damped
+    setRes(a_, h.sr, 1700.0f * k * (1.0f + 0.4f * p3), (0.02f + 0.12f * p3) * mute);
+    setRes(b_, h.sr, 500.0f * k, 0.04f * mute);
     wB_ = 0.8f * (1.0f - p3);
     exc_ = 1.0f;
     ringA_ = ringB_ = 1.0f;
@@ -536,7 +548,7 @@ struct Rim {
     cGain_ = p2 * 0.5f;
     cLp_ = 0.0f;
     env_ = 1.0f;
-    coef_ = decayCoef(h.sr, h.decay);
+    coef_ = decayCoef(h.sr, h.decay * mute);
     gain_ = 0.42f * velocityGain(h.velocity, h.accent);
   }
   float tick() {

@@ -72,4 +72,31 @@ class DrumUiTest {
     for (prm in p.all) assertTrue(prm.name, DrumUi.format(prm, prm.def).isNotEmpty())
     assertEquals("kick.p1", p.all[DrumParam.id(0, DrumParam.P1)].name)
   }
+
+  @Test fun gridAndPadsFollowTheDrumPercussionSegment() {
+    assertEquals(0, DrumUi.firstTrack(false)); assertEquals(10, DrumUi.trackCount(false))
+    assertEquals(10, DrumUi.firstTrack(true)); assertEquals(6, DrumUi.trackCount(true))
+    assertEquals(5, DrumUi.padCols(false)); assertEquals(3, DrumUi.padCols(true))
+    // 10 drum pads: 5 x 2 in a 500 x 200 area
+    assertEquals(0, DrumUi.padAt(1f, 1f, 500f, 200f, 5))
+    assertEquals(4, DrumUi.padAt(499f, 99f, 500f, 200f, 5))
+    assertEquals(5, DrumUi.padAt(1f, 101f, 500f, 200f, 5))
+    assertEquals(9, DrumUi.padAt(499f, 199f, 500f, 200f, 5))
+    // 6 percussion pads: 3 x 2
+    assertEquals(2, DrumUi.padAt(299f, 10f, 300f, 200f, 3))
+    assertEquals(5, DrumUi.padAt(299f, 150f, 300f, 200f, 3))
+    assertNull(DrumUi.padAt(300f, 10f, 300f, 200f, 3))
+    assertEquals(5, DrumUi.rowAt(149f, 25f, 6)); assertNull(DrumUi.rowAt(150f, 25f, 6))  // 6 rows of 25 px
+  }
+
+  @Test fun percussionRowsAreLabelledP1ToP6() {
+    assertEquals(listOf("P1", "P2", "P3", "P4", "P5", "P6"), (10..15).map { DrumUi.rowLabel(it) })
+    assertEquals("BUM", DrumUi.rowLabel(0))
+  }
+
+  @Test fun articulationLabelsAndDescription() {
+    assertEquals(listOf("Normal", "Art. 1", "Art. 2", "Art. 3"), DrumUi.ARTIC_LABELS)
+    assertEquals("vel 100", DrumUi.describe(com.criapix.volt.drums.Step(on = true)))
+    assertEquals("vel 100 · Art. 2", DrumUi.describe(com.criapix.volt.drums.Step(on = true, artic = 2)))
+  }
 }

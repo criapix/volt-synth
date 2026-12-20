@@ -2,6 +2,7 @@ package com.criapix.volt.ui
 
 import com.criapix.volt.Curve
 import com.criapix.volt.Param
+import com.criapix.volt.drums.DrumTracks
 import com.criapix.volt.drums.Step
 import java.util.Locale
 import kotlin.math.abs
@@ -27,12 +28,12 @@ object DrumUi {
     return if (r in 0 until rows) r else null
   }
 
-  /** The track a pad at ([x], [y]) in a [w] x [h] area plays: 2 rows of 6, track = row * 6 + column. */
-  fun padAt(x: Float, y: Float, w: Float, h: Float): Int? {
-    if (x < 0f || y < 0f || x >= w || y >= h) return null
-    val col = (x / (w / PAD_COLS)).toInt().coerceAtMost(PAD_COLS - 1)
+  /** The pad index at ([x], [y]) in a [w] x [h] area of [cols] x 2 pads (index = row * cols + column), or null outside. */
+  fun padAt(x: Float, y: Float, w: Float, h: Float, cols: Int = PAD_COLS): Int? {
+    if (x < 0f || y < 0f || x >= w || y >= h || cols < 1) return null
+    val col = (x / (w / cols)).toInt().coerceAtMost(cols - 1)
     val row = (y / (h / PAD_ROWS)).toInt().coerceAtMost(PAD_ROWS - 1)
-    return row * PAD_COLS + col
+    return row * cols + col
   }
 
   /** Pad velocity from the touch height, like the keyboard: higher on the pad plays softer. */
@@ -51,15 +52,45 @@ object DrumUi {
   /** The state of a pad's flash one frame later: it decays; a new hit sets it to 1. */
   fun flashNext(flash: Float, hitChanged: Boolean): Float = if (hitChanged) 1f else (flash * 0.86f).let { if (it < 0.02f) 0f else it }
 
-  /** Pattern slot 0..15 shown as 1..16. */
-  fun patternLabel(index: Int): String = "%02d".format(index + 1)
+  /** First track and track count of the grid and the pads: the drums (0..9) or the percussion P1..P6 (10..15). */
+  fun firstTrack(perc: Boolean): Int = if (perc) DrumTracks.PERC_FIRST else 0
+  fun trackCount(perc: Boolean): Int = if (perc) DrumTracks.COUNT - DrumTracks.PERC_FIRST else DrumTracks.DRUM_COUNT
 
-  /** Is any step of the pattern on? (the pattern chooser marks non-empty slots) */
-  fun hasContent(p: com.criapix.volt.drums.Pattern): Boolean = p.tracks.any { t -> t.steps.any { it.on } }
+  /** Pad columns: 10 drum pads are 5 x 2, the 6 percussion pads 3 x 2. */
+  fun padCols(perc: Boolean): Int = trackCount(perc) / PAD_ROWS
+
+  /** The label of a track's row: the percussion rows are P1..P6, the drums keep their short names. */
+  fun rowLabel(track: Int): String = DrumTracks.SHORT[track.coerceIn(0, DrumTracks.COUNT - 1)]
+
+  /** The articulation labels of the step detail dialog (a future per-sound label map may replace them). */
+  val ARTIC_LABELS = listOf("Normal", "Art. 1", "Art. 2", "Art. 3")
+
+  // Articulations the kit models understand (engine models.h; arranger design 6.2), by model index.
+  private val MODEL_ARTIC = mapOf(
+    2 to listOf("Normal", "Aro"),                                 // analog snare: 1 cross-stick
+    6 to listOf("Normal", "Abafado"),                             // cowbell
+    7 to listOf("Normal", "Abafado"),                             // rim / clave
+    8 to listOf("Grave", "Agudo"),                                // FM
+    9 to listOf("Aberta", "Abafada", "Tapa", "Aro"),              // modal skin
+    10 to listOf("Normal", "Aro", "Tapa", "Rimshot"),             // acoustic snare
+    12 to listOf("Polegar", "Tapa", "Platinela", "Abafado"),      // pandeiro
+    13 to listOf("Ida", "Volta", "Arrasto"),                      // chocalho
+    14 to listOf("Aguda", "Grave"),                               // cuíca
+  )
+
+  /**
+   * The articulation choices of a step, as (artic, label): the percussion recipe's labels when the track has one
+   * ([recipe], blank labels are unused), else the model's, else the generic four.
+   */
+  fun articLabels(recipe: List<String>?, model: Int): List<Pair<Int, String>> {
+    val r = recipe?.mapIndexedNotNull { i, l -> if (i == 0) i to l.ifBlank { "Normal" } else l.takeIf { it.isNotBlank() }?.let { i to it } }
+    if (r != null && r.isNotEmpty()) return r.map { (i, l) -> i to l.replaceFirstChar { it.uppercase() } }
+    return (MODEL_ARTIC[model] ?: ARTIC_LABELS).mapIndexed { i, l -> i to l }
+  }
 
   /** A step as a short text for the detail dialog title. */
   fun describe(s: Step): String = if (!s.on) "vazio" else "vel ${s.velocity}" + (if (s.accent) " · acento" else "") +
-    (if (s.ratchet > 1) " · ${s.ratchet}x" else "")
+    (if (s.ratchet > 1) " · ${s.ratchet}x" else "") + (if (s.artic > 0) " · ${ARTIC_LABELS[s.artic.coerceIn(0, 3)]}" else "")
 
   /** Is this parameter a toggle (0/1 step) or a plain choice? */
   fun isToggle(p: Param): Boolean = p.curve == Curve.STEP && p.min == 0f && p.max == 1f

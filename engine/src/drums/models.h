@@ -51,6 +51,24 @@ enum Model : int {
 //                        p6 aro                 p7 abafamento
 //   kCymbal      ~3 kHz  p1 brilho              p2 densidade        p3 cúpula         p4 ataque        p5 escovinha
 //                        p6 chimbal<->prato
+//   kPandeiro    200 Hz  p1 tensão (pitch)      p2 platinela        p3 abafamento     p4 dedo<->palma  p5 brilho da platinela
+//                        p6 duração da platinela p7 nível da pele p8 rajada (impactos das platinelas)
+//   kChocalho    2.5-10k p1 densidade (150..3000 grãos/s) p2 grão (1..12 ms) p3 cor (centro do filtro, tune a move)
+//                        p4 arrasto (tempo de subida) p5 raspado (0 grãos .. 1 sulcos regulares) p6 ressonância
+//                        p7 taxa do raspado (50..140 sulcos/s)
+//   kCuica       440 Hz  p1 altura (+-6 st)     p2 glissando (0..7 st) p3 aspereza     p4 formante      p5 taxa do atrito
+//                        p6 brilho (harmônicos)
+//
+// Articulation (HitParams::artic, design 6.2; 0 always sounds as the model always did):
+//   kModalDrum   0 aberta   1 abafada   2 tapa   3 aro / bacalhau (uma oitava e pouco acima, seco)
+//   kModalSnare  0 normal   1 cross-stick (clique de madeira curto, sem esteira)   2 tapa na pele   3 rimshot
+//   kSnareAnalog 0 normal   1 cross-stick (clique curto e agudo, quase sem ruído)
+//   kFm          0 grave / aberto   1 agudo / fechado (uma quarta acima, decay x0.55)
+//   kPandeiro    0 polegar  1 tapa  2 platinela (só as platinelas)  3 abafado
+//   kChocalho    0 ida      1 volta (mais curta, mais aguda)  2 arrasto longo (guiro)
+//   kCuica       0 aguda (sobe)  1 grave (cerca de uma sexta abaixo, desce)
+//   kCowbell, kRim  0 normal   1 abafado (decay e ressonância curtos)
+//   the others ignore it
 struct HitParams {
   float sr = 48000.0f;
   float tune = 0.0f;      // semitones from the model's base pitch, -24..24

@@ -1,0 +1,72 @@
+# Cha-cha-chá: campana nos tempos, güiro, conga e bongô; caixa e bumbo marcam o "cha-cha-chá" no 4 e no 4-e.
+nome = Cha-cha-chá
+categoria = Latino e Jazz
+bpm = 120
+compasso = 4/4
+passos = 16
+batida = 4
+swing = 50
+kit = 10-latino
+P1 = cowbell
+P2 = guiro
+P3 = conga
+P4 = bongo
+P5 = timbales
+
+[INTRO]
+P1   m...x...m...x...|m...x...m...x...
+P2   x...x...x...x.xx|x...x...x...x.xx
+P3   ................|..m.s.x...m.s.x.
+P4   ................|x.m.x.m.x.m.x.m.
+BUM  ................|x.......x.......
+CX   ................|............x.x.
+
+[A]
+BUM  x.......x.......
+CX   ....g...g...x.x.
+P1   m...x...m...x...
+P2   x...x...x...x.xx
+P3   ..m.s.x...m.s.x.
+P4   x.m.x.m.x.m.x.m.
+
+[B]
+BUM  x.......x.......|x.......x.....x.
+CX   ....g...g...x.x.|....g...g...x.xx
+CHF  x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x.
+P1   x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x.
+P2   x...x...x...x.xx|x...x...x...x.xx
+P3   ..m.s.x...m.s.x.|..m.s.x.m.m.s.xx
+P5   x...x.x...x...x.|x...x...x.x...x.
+
+[AA]
+BUM  x.......x.......
+CX   ....x...x.x.x.x.
+P1   m...x...m...x...
+P3   ..m.s.x.m.m.s.xx
+
+[AB]
+BUM  x.......x.......
+CX   ....x...x.x.xxxx
+P1   m...x...m...x.x.
+P5   x.x.x.x.xxxxxxxx
+
+[BA]
+BUM  x.......x.......
+CX   ....x...x...x.x.
+P1   x.x.x.x.x.x.x...
+P3   ........x.x.s.xx
+
+[BB]
+BUM  x.......x.......
+CX   ....x...x.x.xxxx
+P1   x.x.x.x.x.x.xxxx
+P5   ....X...X.X.xxxx
+
+[FINAL]
+BUM  x.......x.......|X...............
+CX   ....g...g...x.x.|X...............
+ATQ  ................|X...............
+P1   m...x...m...x...|X...............
+P2   x...x...x...x.xx|................
+P3   ..m.s.x...m.s.x.|S...............
+P4   x.m.x.m.x.m.x.m.|................

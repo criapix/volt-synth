@@ -1,0 +1,62 @@
+# Reggae: one-drop (bumbo e aro no tempo 3) em 12 passos por compasso (tercinas); B em steppers (bumbo em todo tempo).
+nome = Reggae
+categoria = Groove
+bpm = 76
+compasso = 4/4
+passos = 12
+batida = 3
+swing = 50
+kit = 09-estudio
+P1 = cowbell
+P2 = bongo
+P3 = shaker
+
+[INTRO]
+BUM  ......x.....|......x.....
+CX   ......X.....|......X..xXX
+CHF  x.xx.xx.xx.x|x.xx.xx.xx.x
+ATQ  X...........|............
+
+[A]
+BUM  ......x.....|......x.....
+CX   ......X.....|......X..g..
+CHF  x.xx.xx.xx.x|x.xx.xx.xx.x
+CHA  ...........x|............
+P3   x.xx.xx.xx.x|x.xx.xx.xx.x
+
+[B]
+BUM  X..X..X..X..|X..X..X..X..
+CX   ......X.....|......X.....
+CHF  x.xx.xx.xx.x|x.xx.xx.xx.x
+CHA  ..x........x|..x.........  
+P2   ...x.m.x.m..|...x.m.x.m.s
+P1   ......m.....|......m.....
+
+[AA]
+BUM  ......x.....
+CX   ......X.xxXX
+CHF  x.xx.xx.....
+
+[AB]
+BUM  ......x.....
+CX   ......X.....
+TA   ........x.x.
+TM   .........x.x
+TG   ..........xX
+
+[BA]
+BUM  X..X..X.....
+CX   ......X.xxXX
+CHF  x.xx.xx.....
+
+[BB]
+BUM  X..X..X..X..
+CX   ......X.2.3X
+CHF  x.xx.xx.....
+TG   ..........X.
+
+[FINAL]
+BUM  ......x.....|X...........
+CX   ......X..xXX|X...........
+CHF  x.xx.xx.xx.x|............
+ATQ  ............|X...........

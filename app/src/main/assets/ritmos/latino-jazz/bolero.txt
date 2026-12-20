@@ -1,0 +1,70 @@
+# Bolero: lento e suave, clave, aro da caixa (cross-stick), martillo de bongô, maracas em colcheias.
+nome = Bolero
+categoria = Latino e Jazz
+bpm = 76
+compasso = 4/4
+passos = 16
+batida = 4
+swing = 50
+kit = 10-latino
+P1 = clave
+P3 = conga
+P4 = bongo
+P5 = maracas
+P6 = guiro
+
+[INTRO]
+BUM  ................|x.......x.......
+CX   ................|....m.......m...
+P1   x.....x.....x...|....x...x.......
+P4   ................|m.x.m.x.m.x.m.x.
+P5   X.x.x.x.X.x.x.x.|X.x.x.x.X.x.x.x.
+
+[A]
+BUM  x.......x.......|x.......x.....x.
+CX   ....m.......m...|....m.......m...
+P1   x.....x.....x...|....x...x.......
+P3   ....m...x...m...|....m...x...m.x.
+P4   m.x.m.x.m.x.m.x.|m.x.m.x.m.x.m.x.
+P5   X.x.x.x.X.x.x.x.|X.x.x.x.X.x.x.x.
+
+[B]
+BUM  x.......x.......|x.......x.....x.
+CX   ....M.......m...|....M.......m.m.
+P1   x.....x.....x...|....x...x.......
+P3   ..m.s.x...m.s.x.|..m.s.x...m.s.x.
+P4   X.m.x.m.X.m.x.m.|X.m.x.m.X.m.x.m.
+P5   XgxgXgxgXgxgXgxg|XgxgXgxgXgxgXgxg
+P6   x...x.x.x...x.x.|x...x.x.x...x.xx
+
+[AA]
+CX   ....m.......m...
+P1   ....x...x.......
+P4   m.x.m.x.m.x.xxxx
+P5   X.x.x.x.X.x.x.x.
+
+[AB]
+P1   ....x...x.......
+P3   ....m...x.m.s.xx
+P4   x.x.x.x.xxxxxxxx
+CX   ....m...m...m.m.
+
+[BA]
+P1   ....x...x.......
+P3   ........x.x.m.s.
+P4   X.m.x.m.x.m.....
+P5   XgxgXgxgXg......
+
+[BB]
+P1   ....x...x.......
+P4   x.x.xxxxxxxxxxxx
+P6   x.x.x.x.x.x.xxxx
+CX   ....m...m.m.mmmm
+
+[FINAL]
+BUM  x.......x.......|........X.......
+CX   ....m.......m...|................
+P1   x.....x.....x...|....x...X.......
+P3   ....m...x...m...|........S.......
+P4   m.x.m.x.m.x.m.x.|........X.......
+P5   X.x.x.x.X.x.x.x.|........X.......

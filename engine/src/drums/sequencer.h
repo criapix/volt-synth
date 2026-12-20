@@ -1,6 +1,9 @@
 #pragma once
 #include <cstdint>
+#include <memory>
+#include "drums/arranger.h"
 #include "drums/pattern.h"
+#include "drums/style.h"
 #include "util.h"
 
 // The step sequencer and master clock (design 3.6). Counted in samples, sample-accurate: every hit
@@ -20,37 +23,51 @@ class Sequencer {
  public:
   static constexpr int kMaxHits = 64;  // per advance() call, more than enough for one 16-sample block
 
+  Sequencer();  // allocates the two styles (off the audio thread)
+
   void setSampleRate(float sr);
   void setBpm(float bpm);  // clamped 40..240; a change keeps the position (the current step stretches)
   float bpm() const { return bpm_; }
   void setSeed(uint32_t seed);  // probability RNG (tests use a fixed seed)
 
+  // A single pattern is a style with only part A (legacy mode: setPattern / queuePattern keep working).
   void setPattern(const Pattern& p);    // now, keeping the position (an edit)
-  void queuePattern(const Pattern& p);  // at the end of the current bar; when stopped, now
-  const Pattern& pattern() const { return cur_; }
-  bool hasQueued() const { return hasNext_; }  // a queuePattern() switch is waiting for the end of the bar
+  void queuePattern(const Pattern& p);  // at the next bar line; when stopped, now
+  // A rhythm. setStyle: now, keeping part and position (an edit). queueStyle: at the next bar line of the
+  // part playing, keeping the variation; when stopped, now.
+  void setStyle(const Style& s);
+  void queueStyle(const Style& s);
+  const Pattern& pattern() const;  // the part that sounds (part A when stopped)
+  const Style& style() const { return *cur_; }
+  bool hasQueued() const { return hasNext_; }  // a queue*() switch is waiting for the bar line
+  Arranger& arranger() { return arr_; }
+  const Arranger& arranger() const { return arr_; }
 
-  void start();  // from step 0 of the bar; the first step's hits land at offset 0 of the next advance()
-  void stop();
+  void start();  // from the arranger's first part; the first step's hits land at offset 0 of the next advance()
+  void stop();   // a pending queued switch applies now
   bool playing() const { return playing_; }
 
   // Advances n samples and writes the hits that start inside them, in time order. Returns the count.
-  // Swing delays odd steps (4 steps/beat), micro moves a step by -50..+50 % of a step (negative
-  // means earlier: the sequencer looks ahead), ratchet r gives r evenly spaced hits in the step,
-  // flam adds a grace hit 20 ms before the main one at half the velocity, probability rolls once
-  // per step. Mute/solo: when any track is solo, only solo tracks play.
+  // Swing delays odd steps (4 steps/beat; odd = odd step index inside the part), micro moves a step by
+  // -50..+50 % of a step (negative means earlier: the sequencer looks ahead), ratchet r gives r evenly
+  // spaced hits in the step, flam adds a grace hit 20 ms before the main one at half the velocity,
+  // probability rolls once per step. Mute/solo: when any track is solo, only solo tracks play.
+  // The run ends by itself (playing() turns false) when the arranger finishes the ending.
   int advance(int n, SeqHit* out, int maxOut);
 
-  int globalStep() const;     // steps since start() (the step now playing), -1 when stopped
-  int trackStep(int t) const; // index into that track's steps (globalStep % track length), -1 when stopped
+  // What SOUNDS now (the look-ahead schedules a step before it starts): part -1 when stopped.
+  int part() const;           // Part now playing
+  int globalStep() const;     // step inside that part, -1 when stopped
+  int bar() const;            // bar inside that part
+  int trackStep(int t) const; // index into that track's steps (steps since the part was entered, % track length), -1 when stopped
   float stepPhase() const;    // 0..1 into the current step
-  double samplesPerStep() const;  // 60*sr/bpm/stepsPerBeat
+  double samplesPerStep() const;  // 60*sr/bpm/stepsPerBeat of the part being scheduled
 
  private:
-  // The front owns everything below this line; it may add, rename or remove private members.
   // Timeline: `pos_` counts the samples advanced since start(). The nominal start of step index i
   // (a monotonic counter) is base_ + (i - baseIdx_) * samplesPerStep (double; hit = round(time)).
   // A tempo change rescales the whole timeline around "now" (retime), so the current step stretches.
+  // The timeline is re-anchored only when stepsPerBeat changes (a part with another step length).
   // Steps are scheduled into a sorted look-ahead queue before they start (so negative micro-timing
   // and flams can land earlier than the step's nominal start).
   struct Queued {
@@ -59,19 +76,23 @@ class Sequencer {
   };
   struct StepRec {
     double start;
-    int gs;
+    int part, step, run;
   };
-  static constexpr int kQueue = 512;  // worst case: 16 tracks x (4 ratchets + flam) = 80 hits a step, a few steps of look-ahead
+  static constexpr int kQueue = 640;  // worst case: 16 tracks x (4 ratchets + flam) = 80 hits a step, a few steps of look-ahead
   static constexpr int kRecs = 16;
 
   void retime(double ratio);  // scale future (and current-step) times around now by `ratio`
   void scheduleStep(double nominalStart);
   void push(double t, int track, int voice, float velocity, bool accent, int artic);
+  void swapQueued();
+  void finishRun();
+  int partSpb(int part) const;
 
   float sr_ = 48000.0f;
   float bpm_ = 120.0f;
   bool playing_ = false;
-  Pattern cur_, next_;
+  std::unique_ptr<Style> cur_, next_;
+  Arranger arr_;
   bool hasNext_ = false;
   Rng rng_;
 
@@ -79,9 +100,12 @@ class Sequencer {
   double base_ = 0.0;
   int64_t baseIdx_ = 0;
   int64_t idx_ = 0;  // next step to schedule (monotonic)
-  int gs_ = 0;       // its step number inside the current run of patterns (reset on a pattern switch)
+  int curSpb_ = 0;   // stepsPerBeat of the part scheduled last (0 before the first step of a run)
+  int schedPart_ = kPartA;
+  bool ending_ = false;  // the arranger returned "stop": nothing more is scheduled
+  double endAt_ = 0.0;   // when the last step ends
   double dispStart_ = 0.0;  // the step playing now
-  int dispGs_ = 0;
+  int dispPart_ = -1, dispStep_ = 0, dispRun_ = 0;
   Queued q_[kQueue];  // sorted by time, descending: the earliest is at the back
   int qn_ = 0;
   StepRec recs_[kRecs];  // scheduled steps not yet reached by the clock (a FIFO ring)

@@ -1,0 +1,54 @@
+# Jazz valsa: 3/4 com escovinhas, prato no 1, 2, 2-e e 3, chimbal no 2, bumbo em pluma.
+nome = Jazz valsa
+categoria = Latino e Jazz
+bpm = 150
+compasso = 3/4
+passos = 9
+batida = 3
+swing = 50
+kit = 08-jazz-escovinha
+
+[INTRO]
+CND  x..x.xx..|x..x.xx..
+CHF  ...x..x..|...x..x..
+BUM  g........|g........
+CX   .........|..g..g..g
+
+[A]
+CND  x..x.xx..|x..x.xx..
+CHF  ...x.....|...x.....
+BUM  g........|g........
+CX   ..g..g...|.....g..g
+
+[B]
+CND  X..x.xx.x|X..x.xx..
+CHF  ...x..x..|...x..x..
+ATQ  X........|.........
+BUM  x........|g..g.....
+CX   ..g.gx..g|..g..g.xg
+
+[AA]
+CND  x..x.x...
+CX   .....gxgx
+
+[AB]
+CND  x..x.x...
+CX   x.gx.gx.x
+TA   ......x.x
+
+[BA]
+CND  x..x.xx..
+CX   x..x.xgxg
+TM   .......x.
+
+[BB]
+CND  x..x.x...
+CX   x.gxgxgxx
+TG   ......xx.
+
+[FINAL]
+CND  x..x.xx..|.........
+CHF  ...x..x..|.........
+BUM  g........|X........
+CX   ..g..g...|X........
+ATQ  .........|X........

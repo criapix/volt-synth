@@ -269,3 +269,13 @@ private fun HarmonyStepDialog(drums: DrumState, layer: Int, step: Int, onStep: (
     confirmButton = { TextButton(onClick = onClose) { Text("Fechar") } },
   )
 }
+
+/**
+ * The ACOMP module (ui-reorg design 6.3). [page] 0 = CAMADAS (mode, chord, key and lock or split, learn split, memory, one row
+ * per layer, timbre lock); 1 = HARMONIA (the part tabs, since it edits drums.editPart, and the BAI/ACO/PAD grid).
+ * Contract owned by the spine; front F-ACOMP fills the body.
+ */
+@Composable
+fun AccompModule(accomp: AccompState, drums: DrumState, page: Int, onStep: () -> Unit, modifier: Modifier = Modifier) {
+  if (page == 0) AccompTab(accomp, onStep, modifier.fillMaxSize()) else HarmoniaGrid(drums, onStep, modifier.fillMaxSize())
+}

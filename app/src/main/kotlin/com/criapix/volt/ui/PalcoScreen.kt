@@ -108,7 +108,7 @@ fun PerformanceKeyboard(state: SynthState, base: Int, dark: Boolean, modifier: M
 
 /** A vertical strip: pitch bend (springs back to the middle) or the modulation wheel (stays where it is left). */
 @Composable
-private fun WheelStrip(bend: Boolean, state: SynthState, modifier: Modifier) {
+internal fun WheelStrip(bend: Boolean, state: SynthState, modifier: Modifier) {
   val hue = if (bend) Color(0xFFFF7FB0) else Color(0xFFA98BFF)
   val live = LocalLive.current
   val frame = LocalFrame.current
@@ -144,7 +144,7 @@ private fun WheelStrip(bend: Boolean, state: SynthState, modifier: Modifier) {
 
 /** One of the performance buttons; [led] (0..1) breathes with the sound when it is on. */
 @Composable
-private fun PerfButton(label: String, on: Boolean, hue: Color, modifier: Modifier, led: ((Live) -> Float)? = null, onClick: () -> Unit) {
+internal fun PerfButton(label: String, on: Boolean, hue: Color, modifier: Modifier, led: ((Live) -> Float)? = null, onClick: () -> Unit) {
   val live = LocalLive.current
   val frame = LocalFrame.current
   val shape = RoundedCornerShape(10.dp)
@@ -302,6 +302,24 @@ fun PalcoScreen(
     }
   }
   if (picker) RitmoPickerDialog(drums, onClose = { picker = false })
+}
+
+/**
+ * The stage's upper area (ui-reorg design 3.2): four macros on each side (2 x 2) of the picture of the sound. The knob size
+ * follows the height, 40..66 dp as on the old PALCO screen.
+ */
+@Composable
+fun StageArea(state: SynthState, macros: Macros, fm: Boolean, onStep: () -> Unit, modifier: Modifier = Modifier) {
+  val defs = MacroDefs.of(fm)
+  BoxWithConstraints(modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp)) {
+    val knob = ((maxHeight.value / 2) - 30f).coerceIn(40f, 66f).dp
+    val column = (knob + 14.dp) * 2
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      MacroColumn(defs.subList(0, 4), macros, state, knob, onStep, Modifier.width(column).fillMaxHeight())
+      PortraitView(state, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)))
+      MacroColumn(defs.subList(4, 8), macros, state, knob, onStep, Modifier.width(column).fillMaxHeight())
+    }
+  }
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.criapix.volt.ui
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -410,4 +411,24 @@ private fun PadArea(drums: DrumState, perc: Boolean, modifier: Modifier) {
       }
     }
   }
+}
+
+/**
+ * The RITMO module's part of the top bar (ui-reorg design 3.1): rhythm ▾, kit ▾ with its lock, AJUSTAR, BPM, SWING, PASSOS,
+ * 16 | 12 and REC. No play (the global bar has it). It opens its own dialogs (rhythm and kit pickers, kit card, BPM).
+ * Contract owned by the spine; front F-RITMO fills the body.
+ */
+@Composable
+fun RowScope.RitmoBarContent(drums: DrumState, onStep: () -> Unit) {
+  Box(Modifier.weight(1f))
+}
+
+/**
+ * The RITMO module (ui-reorg design 6.2): PADRÕES | PERCUSSÃO, the part tabs and SEGUIR, the step grid (only the rows with
+ * notes when they do not fit, see DrumUi.visibleRows) and the pads. The arranger buttons live in the deck, not here.
+ * Contract owned by the spine; front F-RITMO fills the body.
+ */
+@Composable
+fun RitmoModule(drums: DrumState, onStep: () -> Unit, modifier: Modifier = Modifier) {
+  Box(modifier.fillMaxSize()) { BateriaScreen(drums, onStep, null) }
 }

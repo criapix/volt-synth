@@ -1,5 +1,8 @@
 package com.criapix.volt.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.slideInVertically
@@ -83,6 +86,8 @@ class ScreenIo(
   val version: String = "",
   /** Closes and reopens every MIDI device (like replugging the cable). */
   val onReconnectMidi: () -> kotlin.Unit = {},
+  /** The deck height per module (ui-reorg design 7); null in previews and tests: the defaults. */
+  val deck: DeckPrefs? = null,
 )
 
 /** The polyphony cap setting, behind an interface so the UI does not touch Prefs or Native. */
@@ -127,9 +132,13 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
   }
   LaunchedEffect(current.id, fm) { macros.reset() }
 
-  var view by rememberSaveable { mutableIntStateOf(0) }  // 0 PALCO, 1 PAINEL, 2 BATERIA
+  // What the upper area shows (ui-reorg design 3): the stage or one module. Never persisted: the app opens on PALCO.
+  var openName by rememberSaveable { mutableStateOf(Module.PALCO.name) }
+  val open = Module.valueOf(openName)
+  fun openModule(m: Module) { openName = (if (m == open) Module.PALCO else m).name; io.haptics.tick() }
   var family by rememberSaveable { mutableStateOf("fonte") }
   var operator by rememberSaveable { mutableIntStateOf(1) }
+  var accPage by rememberSaveable { mutableIntStateOf(0) }
   var base by rememberSaveable { mutableIntStateOf(48) }
   var sustain by remember { mutableStateOf(false) }
   var flash by remember { mutableStateOf<String?>(null) }
@@ -139,13 +148,14 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
   var browser by remember { mutableStateOf(false) }
   var saving by remember { mutableStateOf(false) }
   var settings by remember { mutableStateOf(false) }
-  var keyboard by rememberSaveable { mutableStateOf(false) }
-  var mixer by remember { mutableStateOf(false) }
+  var deckHeight by remember(open) { mutableStateOf(io.deck?.get(open) ?: DeckHeight.defaultFor(open)) }
+
+  BackHandler(enabled = open != Module.PALCO) { openName = Module.PALCO.name }
 
   // A MIDI controller moved a parameter in a family that is not on screen: flash that family tile.
   LaunchedEffect(external.seq) {
     val id = state.params.all.getOrNull(external.id)?.let { Panel.familyOf(it.name)?.id } ?: return@LaunchedEffect
-    if (view == 1 && id != family) { flash = id; delay(600); flash = null }
+    if (open == Module.SOM && id != family) { flash = id; delay(600); flash = null }
   }
   LaunchedEffect(activity) { if (activity > 0) { midiLit = true; delay(120); midiLit = false } }
   LaunchedEffect(Unit) {
@@ -173,50 +183,81 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
   } else null
 
   LaunchedEffect(message) { if (message != null) { delay(3000); model.clearMessage() } }
+  val tick: () -> kotlin.Unit = io.haptics::tick
+  val close = { openName = Module.PALCO.name; io.haptics.tick() }
 
   VoltTheme {
     Surface(Modifier.fillMaxSize(), color = VoltColors.background) {
       CompositionLocalProvider(LocalLearn provides learnUi, LocalLive provides live, LocalFrame provides frame) {
-      Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
-        TopBar(
-          number = model.number(current.id), name = current.name, category = current.category, dirty = dirty,
-          midiDevices = devices, midiLit = midiLit, voices = voices, voiceLimit = voiceLimit,
-          onPrev = { model.step(-1) }, onNext = { model.step(1) }, onBrowse = { browser = true },
-          onSave = { saving = true },
-          onPanic = { sustain = false; state.sustain(false); state.allNotesOff() },
-          onMenu = { settings = true }, onMix = { mixer = true },
-          learnActive = learnActive, onMidi = { io.learn.setActive(!learnActive) },
-          engineSwitch = {
-            LearnTarget(Target.Param(engineType.name)) {
-              SegmentSwitch(listOf("ANALÓGICO", "FM"), if (fm) 1 else 0, listOf(Hues.osc1, Hues.algorithm)) { i ->
-                state.set(engineType.id, engineType.toNorm(i.toFloat())); io.haptics.tick()
+      BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
+        val layout = remember(maxWidth, maxHeight) { ShellLayout.of(maxWidth.value, maxHeight.value) }
+        Column(Modifier.fillMaxSize()) {
+          TopBar(
+            height = layout.topBarDp.dp, drums = io.drums, onStep = tick,
+            midiDevices = devices, midiLit = midiLit, learnActive = learnActive, onMidi = { io.learn.setActive(!learnActive) },
+            onPanic = { sustain = false; state.sustain(false); state.allNotesOff() }, onMenu = { settings = true },
+          ) {
+            when (open) {
+              Module.PALCO -> PresetBox(model.number(current.id), current.name, current.category, dirty, { model.step(-1) }, { model.step(1) }, { browser = true })
+              Module.SOM -> {
+                ModuleTitle(Module.SOM, close)
+                PresetBox(model.number(current.id), current.name, current.category, dirty, { model.step(-1) }, { model.step(1) }, { browser = true })
+                LearnTarget(Target.Param(engineType.name)) {
+                  SegmentSwitch(listOf("ANALÓGICO", "FM"), if (fm) 1 else 0, listOf(Hues.osc1, Hues.algorithm)) { i ->
+                    state.set(engineType.id, engineType.toNorm(i.toFloat())); io.haptics.tick()
+                  }
+                }
+                BarAction("SALVAR", fill = VoltColors.accent, color = Color.Black) { saving = true }
+              }
+              Module.RITMO -> {
+                ModuleTitle(Module.RITMO, close)
+                RitmoBarContent(io.drums, tick)
+              }
+              Module.ACOMP -> {
+                ModuleTitle(Module.ACOMP, close)
+                SegmentSwitch(listOf("CAMADAS", "HARMONIA"), accPage, listOf(ModuleHues.ACOMP, ModuleHues.ACOMP)) { accPage = it; io.haptics.tick() }
+                Box(Modifier.weight(1f))
+              }
+              Module.MIX -> {
+                ModuleTitle(Module.MIX, close)
+                Text(
+                  "arraste para ajustar · toque duas vezes para voltar a 0 dB", fontSize = 11.sp, lineHeight = 14.sp, color = VoltColors.dim,
+                  maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
               }
             }
-          },
-          viewSwitch = {
-            SegmentSwitch(listOf("PALCO", "PAINEL", "BATERIA"), view, listOf(VoltColors.text, VoltColors.text, VoltColors.text)) { view = it; io.haptics.tick() }
-          },
-          showKeys = view == 1, keyboardOpen = keyboard, onKeyboard = { keyboard = !keyboard },
-          // BATERIA has its own transport row; on the synth screens the bar carries only play/stop.
-          transport = { if (view != 2) DrumTransport(io.drums, io.haptics::tick, full = false) },
-          showSynthControls = view != 2,
-        )
-        if (learnActive) LearnBanner(
-          armed = armed, armedHasBindings = armed != null && bindings.any { it.second.target == armed }, confirmation = confirmation,
-          onForget = { armed?.let { io.learn.clear(it) } }, onMap = { midiMap = true }, onDone = { io.learn.setActive(false) },
-        )
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-          if (view == 2) {
-            BateriaScreen(io.drums, io.haptics::tick, io.accomp)
-          } else if (view == 0) {
-            PalcoScreen(
-              state, io.drums, macros, fm, base, { base = it }, sustain, { sustain = it; state.sustain(it) }, io.haptics::tick,
-              accomp = io.accomp,
-            )
-          } else {
-            PainelScreen(state, fm, family, { family = it }, operator, { operator = it }, flash, io.haptics::tick)
-            KeyboardSlot(keyboard, state, base, { base = it }, onClose = { keyboard = false })
           }
+          if (learnActive) LearnBanner(
+            armed = armed, armedHasBindings = armed != null && bindings.any { it.second.target == armed }, confirmation = confirmation,
+            onForget = { armed?.let { io.learn.clear(it) } }, onMap = { midiMap = true }, onDone = { io.learn.setActive(false) },
+          )
+          Row(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+              when (open) {
+                Module.PALCO -> StageArea(state, macros, fm, tick)
+                Module.SOM -> PainelScreen(state, fm, family, { family = it }, operator, { operator = it }, flash, tick)
+                Module.RITMO -> RitmoModule(io.drums, tick, Modifier.fillMaxSize().padding(6.dp))
+                Module.ACOMP -> io.accomp?.let { AccompModule(it, io.drums, accPage, tick, Modifier.fillMaxSize().padding(6.dp)) }
+                Module.MIX -> io.mix?.let { MixModule(it, io.accomp, layout.tablet, Modifier.fillMaxSize().padding(6.dp)) }
+              }
+            }
+            LiveCards(
+              open = open, onOpen = ::openModule,
+              presetName = current.name, presetDirty = dirty, fm = fm,
+              drums = io.drums, accomp = io.accomp, mix = io.mix,
+              voices = voices, voiceLimit = voiceLimit,
+              narrow = open != Module.PALCO && !layout.tablet, tablet = layout.tablet, onStep = tick,
+              modifier = Modifier
+                .width((if (open == Module.PALCO || layout.tablet) layout.cardsWidthDp else layout.cardsWidthOpenDp).dp)
+                .fillMaxHeight().padding(top = 6.dp, end = 6.dp, bottom = 4.dp),
+            )
+          }
+          Deck(
+            height = deckHeight, layout = layout, onHeight = { deckHeight = it; io.deck?.set(open, it) },
+            state = state, drums = io.drums, accomp = io.accomp,
+            base = base, onBase = { base = it }, sustain = sustain, onSustain = { sustain = it; state.sustain(it) },
+            onStep = tick,
+          )
         }
       }
       }
@@ -233,20 +274,7 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
       if (browser) PresetBrowser(model, io, onClose = { browser = false })
       if (saving) SaveDialog(model, onClose = { saving = false })
       if (settings) SettingsDialog(state, io, onClose = { settings = false }, onMidiMap = { midiMap = true })
-      if (mixer) io.mix?.let { MixerDialog(it, io.accomp, onClose = { mixer = false }) }
       if (midiMap) MidiMapDialog(state, io, onClose = { midiMap = false })
     }
-  }
-}
-
-/** Its own function so that only the Box scope is in sight (AnimatedVisibility is ambiguous inside a Column). */
-@Composable
-private fun BoxScope.KeyboardSlot(visible: Boolean, state: com.criapix.volt.state.SynthState, base: Int, onBase: (Int) -> kotlin.Unit, onClose: () -> kotlin.Unit) {
-  AnimatedVisibility(
-    visible = visible,
-    enter = slideInVertically { it }, exit = slideOutVertically { it },
-    modifier = Modifier.align(Alignment.BottomCenter),
-  ) {
-    KeyboardDrawer(state, base, onBase, onClose, modifier = Modifier.fillMaxWidth().fillMaxHeight(0.62f))
   }
 }

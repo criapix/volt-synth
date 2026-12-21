@@ -178,3 +178,13 @@ private fun Fader(pos: Float, hue: Color, muted: Boolean, unityMark: Boolean, on
 }
 
 private const val THUMB_H = 18
+
+/**
+ * The MIX module (ui-reorg design 6.4): INSTRUMENTO, BATERIA and ACOMP in dB, BAIXO, ACORDE and PAD in %. On a phone the
+ * faders lie down, one per row; on a [tablet] they stand as in the old dialog. MIDI Learn targets unchanged.
+ * Contract owned by the spine; front F-ACOMP fills the body.
+ */
+@Composable
+fun MixModule(mix: MixState, accomp: AccompState?, tablet: Boolean, modifier: Modifier = Modifier) {
+  Box(modifier)
+}

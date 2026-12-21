@@ -3,6 +3,7 @@ package com.criapix.volt.ui
 import com.criapix.volt.Curve
 import com.criapix.volt.Param
 import com.criapix.volt.drums.DrumTracks
+import com.criapix.volt.drums.Pattern
 import com.criapix.volt.drums.Step
 import java.util.Locale
 import kotlin.math.abs
@@ -125,4 +126,40 @@ object DrumUi {
       else -> "${(real * 100).roundToInt()} %"
     }
   }
+
+  // ---- only the rows with notes (ui-reorg design 6.2) ----
+
+  /** A grid row needs at least this height; below it the grid shows only the rows with notes. */
+  const val MIN_ROW_DP = 22f
+
+  /** How many rows of [MIN_ROW_DP] fit in [heightDp] (at least 1). */
+  fun rowsThatFit(heightDp: Float): Int = (heightDp / MIN_ROW_DP).toInt().coerceAtLeast(1)
+
+  /** The tracks of first until first + count that have at least one note inside their own length. */
+  fun tracksWithNotes(pattern: Pattern, first: Int, count: Int): Set<Int> =
+    pattern.tracks.filter { t -> t.voice in first until first + count && t.steps.take(minOf(t.length, pattern.length)).any { it.on } }
+      .map { it.voice }.toSet()
+
+  /** The rows the grid shows: [tracks] in track order, and [add] when a "+ trilha" row closes the grid. */
+  data class Rows(val tracks: List<Int>, val add: Boolean)
+
+  /**
+   * The rows of a grid of tracks first until first + count when [fit] rows fit. All of them when they fit; otherwise the
+   * [selected] track, the tracks [withNotes] and the [pinned] ones (in that priority) up to fit - 1, plus the "+" row.
+   * With nothing to show, the first track stays so the grid is never empty.
+   */
+  fun visibleRows(first: Int, count: Int, withNotes: Set<Int>, selected: Int, pinned: Set<Int>, fit: Int): Rows {
+    val range = first until first + count
+    if (count <= fit) return Rows(range.toList(), add = false)
+    val cap = (fit - 1).coerceAtLeast(1)
+    val picked = LinkedHashSet<Int>()
+    if (selected in range) picked += selected
+    withNotes.filter { it in range }.sorted().forEach { if (picked.size < cap) picked += it }
+    pinned.filter { it in range }.sorted().forEach { if (picked.size < cap) picked += it }
+    if (picked.isEmpty()) picked += first
+    return Rows(picked.sorted(), add = true)
+  }
+
+  /** The tracks a "+ trilha" list offers: the ones of the range that are not shown. */
+  fun hiddenTracks(first: Int, count: Int, shown: List<Int>): List<Int> = (first until first + count).filter { it !in shown }
 }

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -326,6 +327,51 @@ TEST(drum_modal_cymbal_density_changes_mode_count) {
   h.p[1] = 1.0f;
   const std::vector<float> b = render(m, h, 0.2);
   CHECK(a != b);
+}
+
+// Share of the 200..16000 Hz power (Hann window, 8192 samples) held by the `top` strongest bins.
+// A bell is a handful of sustained sines (share near 1); a cymbal is a dense wash (share small).
+double topBinShare(const std::vector<float>& x, int top) {
+  const int n = (int)x.size();
+  const int k0 = (int)(200.0 * n / kSr), k1 = (int)(16000.0 * n / kSr);
+  std::vector<float> w((size_t)n);
+  for (int i = 0; i < n; ++i)
+    w[(size_t)i] = x[(size_t)i] * (0.5f - 0.5f * (float)std::cos(2.0 * 3.14159265358979323846 * i / n));
+  std::vector<double> pw;
+  double total = 0;
+  for (int k = k0; k <= k1; ++k) {
+    const double ang = 2.0 * 3.14159265358979323846 * k / n;
+    const double cs = std::cos(ang), sn = std::sin(ang);
+    double cr = 1.0, ci = 0.0, re = 0.0, im = 0.0;  // rotating phasor
+    for (int i = 0; i < n; ++i) {
+      re += w[(size_t)i] * cr; im -= w[(size_t)i] * ci;
+      const double nr = cr * cs - ci * sn;
+      ci = cr * sn + ci * cs; cr = nr;
+    }
+    pw.push_back(re * re + im * im);
+    total += pw.back();
+  }
+  std::nth_element(pw.begin(), pw.begin() + top, pw.end(), [](double a, double b) { return a > b; });
+  double s = 0;
+  for (int i = 0; i < top; ++i) s += pw[(size_t)i];
+  return total > 0 ? s / total : 1.0;
+}
+
+TEST(drum_modal_cymbal_is_not_tonal) {
+  Cymbal m;
+  HitParams crash = makeHit(0.0f, 0.0f, 0.79f, 2.5f);
+  const float pc[8] = {0.6f, 0.8f, 0.0f, 0.3f, 0.0f, 1.0f, 0.5f, 0.5f};
+  for (int i = 0; i < 8; ++i) crash.p[i] = pc[i];
+  HitParams ride = makeHit(0.0f, 0.0f, 0.79f, 2.0f);
+  const float pr[8] = {0.5f, 0.6f, 0.4f, 0.3f, 0.0f, 0.9f, 0.5f, 0.5f};
+  for (int i = 0; i < 8; ++i) ride.p[i] = pr[i];
+  for (const HitParams* h : {&crash, &ride}) {
+    const std::vector<float> x = render(m, *h, 0.3 + 8192.0 / kSr + 0.01);
+    const std::vector<float> win(x.begin() + (long)(0.3 * kSr), x.begin() + (long)(0.3 * kSr) + 8192);
+    const double share = topBinShare(win, 40);
+    std::printf("    top-40-bin share = %.3f\n", share);
+    CHECK(share < 0.4);
+  }
 }
 
 TEST(drum_modal_cymbal_cpu_cost) {

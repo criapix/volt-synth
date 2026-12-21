@@ -273,29 +273,26 @@ struct ModalSnare {
   Rng rng_;
 };
 
-// kCymbal: 24..48 dense inharmonic modes (fixed pseudo-random layout) plus high-passed noise.
-// The modes are kept sorted by decay so that short ones drop out of the loop early.
+// kCymbal: a cymbal is a dense wash of noise, not a set of sines. The previous design (24..48 impulse-
+// excited modes) was built from long, sparse, discrete partials, which the ear resolves as a pitched
+// bell; measured at 0.3 s, 40 FFT bins held 81 % (crash) / 96 % (ride) of the energy. This model
+// instead excites 20..32 log-spaced, jittered two-pole resonators (500 Hz..16 kHz) with white noise: each
+// resonator is a wide band (short ring, so the bandwidth overlaps its neighbours) whose amplitude
+// follows its own decay and a rise envelope, so the spectrum has no stable lines (top-40 share ~0.13).
+// A few lightly damped "ping" modes (stick definition) and "bell" modes (p3 dome) ride on top at low weight,
+// plus a short high-passed stick tick. Parameters: p1 brightness, p2 density (band count/overlap),
+// p3 dome (ping/bell), p4 attack swell, p5 brush, p6 hi-hat (0) .. crash/ride (1) cutoff and decay.
+// Bands are sorted by decay so short ones drop out of the loop early; one noise sample feeds all bands
+// (random signs on the band gains decorrelate them), and band amplitudes update every kBlock samples.
 struct Cymbal {
-  static constexpr int kMaxModes = 48;
+  static constexpr int kBands = 32;   // multiple of 4
+  static constexpr int kPing = 9;     // 6 stick-ping modes + 3 bell modes
+  static constexpr int kBlock = 16;   // control-rate block (samples)
 
   Cymbal() {
     Rng r;
     r.s = 0xC0FFEE11u;
-    float f[kMaxModes];
-    for (int i = 0; i < kMaxModes; ++i) {
-      const float lo = 300.0f * std::pow(40.0f, (float)i / (float)kMaxModes);
-      const float hi = 300.0f * std::pow(40.0f, (float)(i + 1) / (float)kMaxModes);
-      f[i] = lo + (hi - lo) * (0.1f + 0.8f * r.unipolar());
-    }
-    for (int i = kMaxModes - 1; i > 0; --i) {  // Fisher-Yates, fixed seed
-      const int j = (int)(r.next() % (uint32_t)(i + 1));
-      const float t = f[i]; f[i] = f[j]; f[j] = t;
-    }
-    for (int i = 0; i < kMaxModes; ++i) {
-      tabF_[i] = f[i];
-      tabA_[i] = 0.4f + 0.6f * r.unipolar();
-      tabD_[i] = r.unipolar();
-    }
+    for (int i = 0; i < kBands; ++i) { tabJ_[i] = r.unipolar() - 0.5f; tabD_[i] = r.unipolar(); }
   }
 
   void start(const HitParams& h) {
@@ -310,63 +307,104 @@ struct Cymbal {
     const float atk = clampf(h.p[3], 0.0f, 1.0f);
     const float brush = clampf(h.p[4], 0.0f, 1.0f);
     const float ch = clampf(h.p[5], 0.0f, 1.0f);  // 0 hi-hat .. 1 crash/ride
-    const int nm = 24 + (int)(24.0f * dens + 0.5f);
     const float tf = std::exp2(h.tune / 12.0f);
-    float tilt = (bright - 0.5f) * 2.4f + (hitBright(h) - 0.4f) * 0.5f - 0.6f * brush;
-    float cut = 7000.0f * std::pow(400.0f / 7000.0f, ch) * (1.0f - 0.5f * brush);
-    const float cut4 = cut * cut * cut * cut;
+    const float hb = hitBright(h);
+    const float tilt = 0.6f + (bright - 0.5f) * 2.4f + (hb - 0.4f) * 0.5f - 0.6f * brush;
+    const float cut = 7000.0f * std::pow(400.0f / 7000.0f, ch) * (1.0f - 0.5f * brush);
+    const float cutE = fmaxf(cut, 800.0f);
+    const float cut4 = cutE * cutE * cutE * cutE;
+    const int nb = 20 + (int)(12.0f * dens + 0.5f);  // 20..32
 
-    float g[kMaxModes], t60[kMaxModes], w[kMaxModes];
-    int idx[kMaxModes];
-    float norm = 0.0f, t60Max = 0.0f;
-    for (int k = 0; k < nm; ++k) {
-      float f = tabF_[k] * tf;
+    // ---- band layout: log-spaced, jittered, 500 Hz .. 16 kHz
+    const float fLo = 500.0f, fHi = 16000.0f;
+    const float lnR = std::log(fHi / fLo);
+    const float ovl = 0.3f + 0.4f * dens;
+    float g[kBands], t60e[kBands], rise[kBands], f[kBands], t60r[kBands];
+    int idx[kBands];
+    float pw = 0.0f;
+    for (int k = 0; k < nb; ++k) {
+      const float u = ((float)k + 0.5f + 0.7f * tabJ_[k]) / (float)nb;
+      float fk = fLo * std::exp(lnR * u) * tf;
       float gk = 0.0f;
-      if (f < 0.45f * sr_ && f > 20.0f) {
-        const float f2 = f * f;
-        gk = tabA_[k] * std::pow(f / 4000.0f, tilt) * f2 / std::sqrt(f2 * f2 + cut4);
+      const float spacing = fk * (std::exp(lnR / (float)nb) - 1.0f);
+      if (fk < 0.45f * sr_ && fk > 20.0f) {
+        const float f2 = fk * fk;
+        gk = std::pow(fk / 4000.0f, tilt) * f2 / std::sqrt(f2 * f2 + cut4);
+        gk *= 1.0f / (1.0f + std::pow(fk / (14000.0f * tf), 4.0f));  // air absorption / sheet roll-off
       } else {
-        f = 1000.0f;
+        fk = 1000.0f;
       }
-      float t = h.decay * (0.35f + 0.65f * tabD_[k]) * (1.0f - 0.3f * dome);
-      if ((k & 7) == 3) {  // bell modes: stronger and sustained
-        gk *= 1.0f + 7.0f * dome;
-        t = h.decay * (0.75f + 0.25f * tabD_[k]);
-      }
-      t *= 1.0f / (1.0f + 0.5f * f / (2500.0f + 9000.0f * ch));
-      t60[k] = t < 0.008f ? 0.008f : t;
+      const float bw = spacing * ovl;
+      t60r[k] = fminf(0.04f, fmaxf(0.0015f, 2.2f / fmaxf(bw, 1.0f)));
+      float te = h.decay * (0.65f + 0.35f * ch) * (0.8f + 0.2f * tabD_[k]);
+      te /= 1.0f + 0.5f * fk / (8000.0f + 4000.0f * ch);
+      t60e[k] = fmaxf(te, 0.008f);
+      rise[k] = (0.003f + 0.010f * fk / 8000.0f) * (0.3f + 0.7f * ch) * (1.0f + 2.0f * atk);
+      f[k] = fk;
+      // equal-power per band: input gain sqrt(2(1-r^2)) * amplitude
       g[k] = gk;
-      w[k] = kTwoPi * f / sr_;
-      norm += gk * gk;
+      pw += gk * gk;
       idx[k] = k;
     }
-    for (int i = 1; i < nm; ++i) {  // insertion sort, longest decay first
+    for (int i = 1; i < nb; ++i) {  // longest envelope first
       const int v = idx[i];
       int j = i - 1;
-      while (j >= 0 && t60[idx[j]] < t60[v]) { idx[j + 1] = idx[j]; --j; }
+      while (j >= 0 && t60e[idx[j]] < t60e[v]) { idx[j + 1] = idx[j]; --j; }
       idx[j + 1] = v;
     }
-    norm = kModeLevel * lvl * (1.0f - 0.3f * brush) / std::sqrt(norm > 1e-9f ? norm : 1e-9f);
-    for (int j = 0; j < kMaxModes; ++j) {
-      if (j < nm) {
+    // Level match to the old model over the 30 factory cymbal tracks: +0.6 dB overall, and brushed short
+    // hats come down (they measured up to +4.3 dB louder than before).
+    const float kcomp = 1.07f * (1.0f - 1.1f * brush * (1.0f - ch) * (0.3f + 0.7f * fmaxf(0.0f, 1.0f - 2.0f * h.decay)));
+    const float wash = kcomp * kWashLevel * lvl * (1.0f - 0.33f * brush) * (1.0f - 0.15f * dome) * 1.04f * (1.0f + (1.0f - ch) * (0.15f + 0.6f * fmaxf(0.0f, 1.0f - 2.0f * h.decay))) / std::sqrt(pw > 1e-9f ? pw : 1e-9f);
+    float t60Max = 0.0f;
+    for (int j = 0; j < kBands; ++j) {
+      if (j < nb) {
         const int k = idx[j];
-        const float r = t60Coef(t60[k], sr_);
-        re_[j] = g[k] * norm; im_[j] = 0.0f;
-        c_[j] = r * std::cos(w[k]); s_[j] = r * std::sin(w[k]);
-        endN_[j] = (int)(t60[k] * 1.35f * sr_);
-        if (t60[k] > t60Max) t60Max = t60[k];
+        const float r = t60Coef(t60r[k], sr_);
+        const float w = kTwoPi * f[k] / sr_;
+        c_[j] = r * std::cos(w); s_[j] = r * std::sin(w);
+        re_[j] = im_[j] = 0.0f;
+        ng_[j] = (tabD_[k] < 0.5f ? -1.0f : 1.0f) * g[k] * wash * 1.7320508f * std::sqrt(2.0f * (1.0f - r * r));  // sqrt(3): rng std is 1/sqrt(3)
+        env_[j] = 1.0f; envR_[j] = t60Coef(t60e[k], sr_ / (float)kBlock);
+        rs_[j] = 1.0f; rsR_[j] = std::exp(-(float)kBlock / (rise[k] * sr_));
+        nz_[j] = rng_.next() | 1u;
+        endN_[j] = (int)((t60e[k] * 1.35f + t60r[k]) * sr_);
+        if (t60e[k] > t60Max) t60Max = t60e[k];
       } else {
-        re_[j] = im_[j] = c_[j] = s_[j] = 0.0f;
+        c_[j] = s_[j] = re_[j] = im_[j] = ng_[j] = amp_[j] = 0.0f; nz_[j] = 1u;
+        env_[j] = 0.0f; envR_[j] = 0.0f; rs_[j] = 0.0f; rsR_[j] = 0.0f;
         endN_[j] = 0;
       }
     }
-    nAct_ = nm;
-    const float noiseT = fmaxf(0.008f, h.decay * (0.35f + 0.5f * ch));
-    noiseEnv_ = 1.0f; noiseR_ = t60Coef(noiseT, sr_);
-    noiseGain_ = kNoiseLevel * lvl * (0.55f + 0.45f * (1.0f - ch)) * (1.0f - 0.4f * brush);
-    const float hpc = 6000.0f - 3000.0f * ch - 1500.0f * brush;
+    nAct_ = nb;
+
+    // ---- ping (stick definition) and bell (dome) modes: few, lightly damped, inharmonic, low weight
+    static const float kPingHz[kPing] = {1530.f, 2210.f, 3050.f, 4380.f, 5870.f, 7340.f, 843.f, 1218.f, 1790.f};
+    static const float kPingA[kPing] = {1.0f, 0.8f, 0.7f, 0.6f, 0.5f, 0.4f, 1.0f, 0.8f, 0.5f};
+    static const float kPingT[kPing] = {1.0f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f, 1.0f, 0.8f, 0.6f};
+    const float pingW = kPingLevel * lvl * dome * (1.0f - 0.6f * brush) * (0.4f + 0.6f * hb);
+    const float bellW = kBellLevel * lvl * dome * dome;
+    const float pingT = fminf(0.5f, 0.2f * h.decay) * (1.0f - 0.3f * brush);
+    const float bellT = fminf(0.5f, 0.2f * h.decay);
+    nPing_ = dome > 0.02f ? kPing : 0;
+    for (int j = 0; j < kPing; ++j) {
+      const bool bell = j >= 6;
+      const float fp = kPingHz[j] * tf;
+      const float amp = (bell ? bellW : pingW) * kPingA[j];
+      if (j >= nPing_ || fp > 0.45f * sr_) { pc_[j] = ps_[j] = pre_[j] = pim_[j] = 0.0f; continue; }
+      const float r = t60Coef(fmaxf(0.01f, (bell ? bellT : pingT) * kPingT[j]), sr_);
+      const float w = kTwoPi * fp / sr_;
+      pc_[j] = r * std::cos(w); ps_[j] = r * std::sin(w);
+      pre_[j] = amp; pim_[j] = 0.0f;
+    }
+    pingEnd_ = nPing_ ? (int)((fmaxf(pingT, bellT) * 1.35f + 0.01f) * sr_) : 0;
+
+    // ---- stick transient: a short high-passed noise tick
+    const float hpc = 3500.0f;
     hpG_ = 1.0f - std::exp(-kTwoPi * hpc / sr_);
     hp1_ = hp2_ = 0.0f;
+    tickEnv_ = 1.0f; tickR_ = std::exp(-1.0f / (0.0015f * sr_));
+    tickAmt_ = kTickLevel * lvl * (0.4f + 0.6f * hb) * (1.0f - brush) * (0.5f + 0.25f * (1.0f - ch));
     swell_ = atk * 0.85f;
     swellR_ = std::exp(-1.0f / ((0.002f + 0.03f * atk) * sr_));
     swellEnv_ = 1.0f;
@@ -374,7 +412,7 @@ struct Cymbal {
     brushR_ = std::exp(-1.0f / ((0.0005f + 0.04f * brush) * sr_));
     brushEnv_ = 1.0f;
     age_ = 0;
-    endAll_ = (int)((fmaxf(t60Max, noiseT) * 1.35f + 0.005f) * sr_);
+    endAll_ = (int)((fmaxf(t60Max * 1.35f + 0.05f, (float)pingEnd_ / sr_) + 0.005f) * sr_);
     fol_ = 0.0f;
     run_ = true;
   }
@@ -386,27 +424,46 @@ struct Cymbal {
       while (nAct_ > 0 && age_ >= endN_[nAct_ - 1]) --nAct_;
     }
     const int n4 = (nAct_ + 3) & ~3;
+    if ((age_ & (kBlock - 1)) == 0) {  // control rate: band amplitudes follow decay x rise
+      for (int k = 0; k < n4; ++k) {
+        amp_[k] = ng_[k] * env_[k] * (1.0f - 0.85f * rs_[k]);
+        env_[k] *= envR_[k];
+        rs_[k] = rs_[k] > 1e-4f ? rs_[k] * rsR_[k] : 0.0f;  // no denormals
+      }
+    }
+    const float nIn = rng_.bipolar();  // one noise sample feeds every band; the band gains carry random signs
     float s0 = 0.0f, s1 = 0.0f, s2 = 0.0f, s3 = 0.0f;
     for (int j = 0; j < n4; j += 4) {
-      const float r0 = c_[j] * re_[j] - s_[j] * im_[j], i0 = s_[j] * re_[j] + c_[j] * im_[j];
-      const float r1 = c_[j + 1] * re_[j + 1] - s_[j + 1] * im_[j + 1], i1 = s_[j + 1] * re_[j + 1] + c_[j + 1] * im_[j + 1];
-      const float r2 = c_[j + 2] * re_[j + 2] - s_[j + 2] * im_[j + 2], i2 = s_[j + 2] * re_[j + 2] + c_[j + 2] * im_[j + 2];
-      const float r3 = c_[j + 3] * re_[j + 3] - s_[j + 3] * im_[j + 3], i3 = s_[j + 3] * re_[j + 3] + c_[j + 3] * im_[j + 3];
-      re_[j] = r0; im_[j] = i0; re_[j + 1] = r1; im_[j + 1] = i1;
-      re_[j + 2] = r2; im_[j + 2] = i2; re_[j + 3] = r3; im_[j + 3] = i3;
+      const float i0 = s_[j] * re_[j] + c_[j] * im_[j];
+      const float i1 = s_[j + 1] * re_[j + 1] + c_[j + 1] * im_[j + 1];
+      const float i2 = s_[j + 2] * re_[j + 2] + c_[j + 2] * im_[j + 2];
+      const float i3 = s_[j + 3] * re_[j + 3] + c_[j + 3] * im_[j + 3];
+      re_[j] = c_[j] * re_[j] - s_[j] * im_[j] + amp_[j] * nIn;
+      re_[j + 1] = c_[j + 1] * re_[j + 1] - s_[j + 1] * im_[j + 1] + amp_[j + 1] * nIn;
+      re_[j + 2] = c_[j + 2] * re_[j + 2] - s_[j + 2] * im_[j + 2] + amp_[j + 2] * nIn;
+      re_[j + 3] = c_[j + 3] * re_[j + 3] - s_[j + 3] * im_[j + 3] + amp_[j + 3] * nIn;
+      im_[j] = i0; im_[j + 1] = i1; im_[j + 2] = i2; im_[j + 3] = i3;
       s0 += i0; s1 += i1; s2 += i2; s3 += i3;
     }
     float y = (s0 + s1) + (s2 + s3);
-    // High-passed noise (two one-pole high-passes).
+    if (nPing_ && age_ < pingEnd_) {
+      for (int j = 0; j < kPing; ++j) {
+        const float re = pc_[j] * pre_[j] - ps_[j] * pim_[j];
+        const float im = ps_[j] * pre_[j] + pc_[j] * pim_[j];
+        pre_[j] = re; pim_[j] = im;
+        y += im;
+      }
+    }
+    // stick tick
     const float n = rng_.bipolar();
     hp1_ += hpG_ * (n - hp1_);
     const float a = n - hp1_;
     hp2_ += hpG_ * (a - hp2_);
-    y += (a - hp2_) * noiseEnv_ * noiseGain_;
-    noiseEnv_ *= noiseR_;
+    y += (a - hp2_) * tickEnv_ * tickAmt_;
+    tickEnv_ = tickEnv_ > 1e-5f ? tickEnv_ * tickR_ : 0.0f;
     y *= 1.0f - swell_ * swellEnv_;
-    swellEnv_ *= swellR_;
-    if (brushOn_) { y *= 1.0f - brushEnv_; brushEnv_ *= brushR_; }
+    swellEnv_ = swellEnv_ > 1e-5f ? swellEnv_ * swellR_ : 0.0f;
+    if (brushOn_) { y *= 1.0f - brushEnv_; brushEnv_ = brushEnv_ > 1e-5f ? brushEnv_ * brushR_ : 0.0f; }
     y = clampf(smooth_.process(y), -1.0f, 1.0f);
     last_ = y;
     ++age_;
@@ -420,14 +477,17 @@ struct Cymbal {
 
  private:
   static float fmaxf(float a, float b) { return a > b ? a : b; }
-  static constexpr float kModeLevel = 0.62f;
-  static constexpr float kNoiseLevel = 0.42f;
+  static float fminf(float a, float b) { return a < b ? a : b; }
+  static constexpr float kWashLevel = 0.5f, kPingLevel = 0.8f, kBellLevel = 0.3f, kTickLevel = 0.5f;
   float sr_ = 48000.0f;
-  float tabF_[kMaxModes] = {}, tabA_[kMaxModes] = {}, tabD_[kMaxModes] = {};
-  float re_[kMaxModes] = {}, im_[kMaxModes] = {}, c_[kMaxModes] = {}, s_[kMaxModes] = {};
-  int endN_[kMaxModes] = {};
-  int nAct_ = 0, age_ = 0, endAll_ = 0;
-  float noiseEnv_ = 0.0f, noiseR_ = 1.0f, noiseGain_ = 0.0f, hpG_ = 0.0f, hp1_ = 0.0f, hp2_ = 0.0f;
+  float tabJ_[kBands] = {}, tabD_[kBands] = {};
+  float re_[kBands] = {}, im_[kBands] = {}, c_[kBands] = {}, s_[kBands] = {}, ng_[kBands] = {};
+  float env_[kBands] = {}, envR_[kBands] = {}, rs_[kBands] = {}, rsR_[kBands] = {}, amp_[kBands] = {};
+  uint32_t nz_[kBands] = {};
+  int endN_[kBands] = {};
+  float pre_[kPing] = {}, pim_[kPing] = {}, pc_[kPing] = {}, ps_[kPing] = {};
+  int nAct_ = 0, nPing_ = 0, pingEnd_ = 0, age_ = 0, endAll_ = 0;
+  float hpG_ = 0.0f, hp1_ = 0.0f, hp2_ = 0.0f, tickEnv_ = 0.0f, tickR_ = 0.0f, tickAmt_ = 0.0f;
   float swell_ = 0.0f, swellR_ = 0.0f, swellEnv_ = 0.0f, brushR_ = 0.0f, brushEnv_ = 0.0f;
   float last_ = 0.0f, fol_ = 0.0f;
   bool brushOn_ = false, run_ = false;

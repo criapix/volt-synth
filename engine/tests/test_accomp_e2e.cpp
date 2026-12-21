@@ -205,3 +205,115 @@ TEST(e2e_harmonizer_melodies_through_the_whole_engine) {
     }
   }
 }
+
+namespace {
+
+// A full 8-part style where each part sounds its own set of layers, so the layers show which part drives them:
+// INTRO bass; A bass + chord; B bass + chord + pad; the four fills chord; FINAL pad. One bar of 4/4 each.
+std::unique_ptr<drums::Style> arrangerStyle() {
+  using namespace drums;
+  auto st = std::make_unique<Style>();
+  st->barSteps = 16;
+  st->serial = 9;
+  const int layersOf[kParts] = {1, 3, 7, 2, 2, 2, 2, 4};  // bit 0 bass, 1 chord, 2 pad; indexed by Part
+  for (int part = 0; part < kParts; ++part) {
+    Pattern& p = st->parts[part];
+    p.length = 16; p.stepsPerBeat = 4; p.swing = 50; p.trackCount = 1;
+    p.tracks[0].voice = 0; p.tracks[0].length = 16;
+    for (int i = 0; i < 16; i += 4) p.tracks[0].steps[i].on = 1;
+    st->has[part] = true;
+    const int m = layersOf[part];
+    if (m & 1) { TonalTrack& b = st->tonal[part][kLayerBass]; b.length = 16; for (int i = 0; i < 16; i += 4) { b.steps[i].kind = kTonNote; b.steps[i].degree = 1; } }
+    if (m & 2) { TonalTrack& c = st->tonal[part][kLayerChord]; c.length = 16; for (int i = 2; i < 16; i += 4) c.steps[i].kind = kTonNote; }
+    if (m & 4) { TonalTrack& d = st->tonal[part][kLayerPad]; d.length = 16; d.steps[0].kind = kTonHold; }
+  }
+  return st;
+}
+
+struct ArrRun {
+  Engine e;
+  float buf[2 * 96];
+  int32_t st[accomp::kAccStateInts];
+  int32_t ds[drums::kStateInts];
+  int partMax[drums::kParts][3] = {};  // max level of each layer in the second half of each part's bar
+  std::vector<int> parts;              // the parts played, in order (-1 = stopped)
+
+  ArrRun() {
+    e.setSampleRate(48000.0f);
+    auto s = arrangerStyle();
+    std::vector<int32_t> v(drums::styleInts(*s));
+    drums::encodeStyle(*s, v.data());
+    CHECK(e.postStyle(v.data(), (int)v.size(), false));
+    const std::vector<float> patch = defaultPatch();
+    for (int l = 0; l < drums::kLayers; ++l) CHECK(e.postLayerPatch(l, patch.data(), (int)patch.size()));
+    e.post({Event::DrumBpm, 0, 120.0f});
+    run(0.05);
+  }
+  void run(double seconds) {
+    for (int i = 0; i < (int)(seconds * 48000.0 / 96.0); ++i) {
+      e.render(buf, 96);
+      e.accompState(st);
+      e.drumState(ds);
+      const int part = ds[0] ? ds[52] : -1;
+      if (parts.empty() || parts.back() != part) parts.push_back(part);
+      if (part >= 0 && ds[1] >= 8)
+        for (int l = 0; l < 3; ++l) partMax[part][l] = std::max(partMax[part][l], (int)st[accomp::kAsLevels + l]);
+    }
+  }
+  // Runs to the last step of the bar, so a command posted next lands on the bar line: a fill then plays a whole bar.
+  void toBarEnd() { for (int i = 0; i < 2000 && !(ds[0] && ds[1] == 15); ++i) run(96.0 / 48000.0); }
+  bool sounds(int part, int layer) const { return partMax[part][layer] > 0; }
+};
+
+}  // namespace
+
+// The arranger with the accompaniment (SPLIT): INTRO -> A -> fill A->B -> B -> fill B->B -> B -> FINAL -> stop.
+// Each part's tonal tracks decide which layers sound; the chord held in memory carries through every part; a chord
+// change in B follows; after the FINAL the layers go quiet with the drums.
+TEST(e2e_arranger_parts_drive_the_layers_in_split) {
+  using namespace drums;
+  ArrRun r;
+  r.e.post({Event::AccompCmd, accomp::kAccMode, (float)accomp::kSplit});
+  r.e.post({Event::AccompCmd, accomp::kAccMemory, 1.0f});
+  r.e.post({Event::DrumArr, kCmdIntro, 0.0f});
+  r.e.post({Event::DrumArr, kCmdSync, 0.0f});
+  r.run(0.02);
+  for (int n : {36, 40, 43}) r.e.post({Event::NoteOn, n, 0.8f});   // C: starts the intro
+  r.run(0.3);
+  for (int n : {36, 40, 43}) r.e.post({Event::NoteOff, n, 0.0f});  // memory keeps C
+  r.run(2.0 + 1.5);                                                // intro bar, then 1.5 bars of A
+  CHECK(r.ds[52] == kPartA);
+  CHECK(r.st[accomp::kAsRoot] == 0);
+  r.toBarEnd();
+  r.e.post({Event::DrumArr, kCmdB, 0.0f});
+  r.run(2.0 + 2.0);                                                // a bar of the fill A->B, then B
+  CHECK(r.ds[52] == kPartB);
+  for (int n : {43, 47, 50}) r.e.post({Event::NoteOn, n, 0.8f});   // G in B
+  r.run(0.2);
+  for (int n : {43, 47, 50}) r.e.post({Event::NoteOff, n, 0.0f});
+  r.run(1.0);
+  CHECK(r.st[accomp::kAsRoot] == 7);
+  CHECK(r.st[accomp::kAsType] == accomp::kMaj);
+  r.toBarEnd();
+  r.e.post({Event::DrumArr, kCmdFill, 0.0f});
+  r.run(4.0);                                                      // fill B->B, back to B
+  r.e.post({Event::DrumArr, kCmdFinal, 0.0f});
+  r.run(6.0);                                                      // the final bar, then stopped
+  CHECK(r.ds[0] == 0);
+
+  std::vector<int> want = {-1, kPartIntro, kPartA, kPartFillAB, kPartB, kPartFillBB, kPartB, kPartFinal, -1};
+  CHECK(r.parts == want);
+  if (r.parts != want) { for (int p : r.parts) std::printf(" %d", p); std::printf("  <- parts played\n"); }
+  // Which layers sound in each part (second half of its bar, past the release tails of the part before).
+  const int layersOf[kParts] = {1, 3, 7, 2, 2, 2, 2, 4};
+  for (int part : {(int)kPartIntro, (int)kPartA, (int)kPartB, (int)kPartFillAB, (int)kPartFillBB, (int)kPartFinal})
+    for (int l = 0; l < 3; ++l) {
+      const bool want1 = (layersOf[part] >> l) & 1;
+      if (r.sounds(part, l) != want1) std::printf("  part %d layer %d: level %d, expected %s\n", part, l, r.partMax[part][l], want1 ? "sound" : "silence");
+      CHECK(r.sounds(part, l) == want1);
+    }
+  // Stopped after the final: quiet.
+  int quiet = 0;
+  for (int i = 0; i < 50; ++i) { r.e.render(r.buf, 96); r.e.accompState(r.st); for (int l = 0; l < 3; ++l) quiet = std::max(quiet, (int)r.st[accomp::kAsLevels + l]); }
+  CHECK(quiet == 0);
+}

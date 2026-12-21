@@ -352,7 +352,10 @@ struct Cymbal {
       while (j >= 0 && t60e[idx[j]] < t60e[v]) { idx[j + 1] = idx[j]; --j; }
       idx[j + 1] = v;
     }
-    const float wash = kWashLevel * lvl * (1.0f - 0.33f * brush) * (1.0f - 0.15f * dome) * 1.04f * (1.0f + (1.0f - ch) * (0.15f + 0.6f * fmaxf(0.0f, 1.0f - 2.0f * h.decay))) / std::sqrt(pw > 1e-9f ? pw : 1e-9f);
+    // Level match to the old model over the 30 factory cymbal tracks: +0.6 dB overall, and brushed short
+    // hats come down (they measured up to +4.3 dB louder than before).
+    const float kcomp = 1.07f * (1.0f - 1.1f * brush * (1.0f - ch) * (0.3f + 0.7f * fmaxf(0.0f, 1.0f - 2.0f * h.decay)));
+    const float wash = kcomp * kWashLevel * lvl * (1.0f - 0.33f * brush) * (1.0f - 0.15f * dome) * 1.04f * (1.0f + (1.0f - ch) * (0.15f + 0.6f * fmaxf(0.0f, 1.0f - 2.0f * h.decay))) / std::sqrt(pw > 1e-9f ? pw : 1e-9f);
     float t60Max = 0.0f;
     for (int j = 0; j < kBands; ++j) {
       if (j < nb) {

@@ -5,6 +5,7 @@ import com.criapix.volt.drums.Step
 import com.criapix.volt.drums.Track
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,5 +58,24 @@ class VisibleRowsTest {
 
   @Test fun hiddenTracksForThePlusRow() {
     assertEquals(listOf(11, 12, 14, 15), DrumUi.hiddenTracks(10, 6, listOf(10, 13)))
+  }
+
+  @Test fun trackAtMapsYThroughTheShownList() {
+    val shown = listOf(0, 4, 8)
+    assertEquals(0, DrumUi.trackAt(0f, 25f, shown))
+    assertEquals(4, DrumUi.trackAt(25f, 25f, shown))
+    assertEquals(8, DrumUi.trackAt(74f, 25f, shown))
+    assertNull(DrumUi.trackAt(75f, 25f, shown))   // below the last row (the "+ trilha" row is not a track)
+    assertNull(DrumUi.trackAt(-1f, 25f, shown))
+    assertNull(DrumUi.trackAt(10f, 25f, emptyList()))
+  }
+
+  @Test fun barLayoutTightensOnThePhone() {
+    val phone = DrumUi.barLayout(800, tablet = false)
+    assertEquals("⚙", phone.ajustar)
+    assertEquals(54, phone.swingDp); assertEquals(54, phone.passosDp); assertEquals(42, phone.recDp); assertEquals(4, phone.gapDp)
+    val tablet = DrumUi.barLayout(1280, tablet = true)
+    assertEquals("AJUSTAR KIT", tablet.ajustar)
+    assertEquals(62, tablet.swingDp); assertEquals(58, tablet.passosDp); assertEquals(46, tablet.recDp); assertEquals(6, tablet.gapDp)
   }
 }

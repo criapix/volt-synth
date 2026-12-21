@@ -162,4 +162,14 @@ object DrumUi {
 
   /** The tracks a "+ trilha" list offers: the ones of the range that are not shown. */
   fun hiddenTracks(first: Int, count: Int, shown: List<Int>): List<Int> = (first until first + count).filter { it !in shown }
+
+  /** The track under [y] when the shown [tracks] are stacked in rows of [rowH] pixels, or null outside them. */
+  fun trackAt(y: Float, rowH: Float, tracks: List<Int>): Int? = rowAt(y, rowH, tracks.size)?.let { tracks[it] }
+
+  /** Sizes of the RITMO part of the top bar: tight on a phone, today's sizes on a tablet. */
+  data class BarLayout(val ajustar: String, val swingDp: Int, val passosDp: Int, val recDp: Int, val gapDp: Int)
+
+  fun barLayout(widthDp: Int, tablet: Boolean): BarLayout =
+    if (tablet) BarLayout("AJUSTAR KIT", 62, 58, 46, 6)
+    else BarLayout("⚙", 54, 54, 42, if (widthDp < 900) 4 else 6)
 }

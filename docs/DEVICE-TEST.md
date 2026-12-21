@@ -214,5 +214,23 @@ Visto no emulador com a geometria do S25 Ultra e no S25 Ultra via adb (passos 61
 | 70 | ACOMP: trocar o som do acorde, mudar nível, MUDO e oitava | Cada camada muda sozinha; com a TRAVA DE TIMBRES, trocar de ritmo não muda os sons | |
 | 71 | Mapear ACOMP, MEMÓRIA, trava do tom e APRENDER SPLIT no MIDI Learn | Os botões do CK61 comandam o acompanhamento | |
 | 72 | ⋮ → Carga do motor com ritmo + acompanhamento + acorde no synth | Anotar a carga; no PC, as três camadas somam 12,2 % de um núcleo com 16 vozes do synth | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba com as três camadas em D, sem acorde no synth: 4 %, 0 estouros, AAudio exclusivo, bloco 96, latência de saída 8,8 ms |
-| 73 | MIX (barra de cima): tocar com bateria e acompanhamento e equilibrar INSTRUMENTO, BATERIA e ACOMP | Cada fader muda só o seu som, sem estalo; trocar de preset, kit ou ritmo não muda o equilíbrio; reabrir o app mantém | |
+| 73 | MIX (cartão MIX desde a 1.5.0; antes, na barra de cima): tocar com bateria e acompanhamento e equilibrar INSTRUMENTO, BATERIA e ACOMP | Cada fader muda só o seu som, sem estalo; trocar de preset, kit ou ritmo não muda o equilíbrio; reabrir o app mantém | |
 | 74 | MIDI Learn: aprender um slider do CK61 no fader BATERIA | O slider controla o volume da bateria | |
+
+## Tela reorganizada (versão 1.5.0)
+Vista só no emulador, com a geometria de um celular (914 × 411 dp e ~830 dp de largura) e de um tablet (1280 × 800 dp, por `adb shell wm size 2560x1600` e `wm density 320`). **Não foi vista num aparelho.** O mais importante: se no palco, com o CK61 e sem olhar muito, os cartões e o deck estão onde a mão espera, e se arrastar um cartão para mudar o volume não abre o módulo sem querer.
+
+| # | Passo | Esperado | Resultado |
+|---|---|---|---|
+| 75 | Instalar por cima da 1.4.0 no S25 Ultra e abrir | Abre no PALCO, com a sessão, o ritmo e o mix de antes; o recorte da câmera não cobre a barra de cima | |
+| 76 | Tocar em cada cartão (SOM, RITMO, ACOMP, MIX), depois ✕, o gesto de voltar e tocar no cartão aceso | Cada um abre o seu módulo; os três jeitos voltam ao PALCO | |
+| 77 | Arrastar o cartão RITMO para baixo com a bateria tocando | O volume da bateria cai enquanto o dedo desce; não abre o módulo; o MIX mostra o mesmo valor | |
+| 78 | Segurar o cartão ACOMP por meio segundo | Aparece MUDO no cartão e o acompanhamento cala; segurar de novo volta | |
+| 79 | Tocar na alça do deck três vezes; depois arrastar a alça para cima e para baixo | CHEIO → COMPACTO → MÍNIMO → CHEIO; o arrasto anda uma altura a cada ~40 dp | |
+| 80 | Abrir o RITMO, deixar o deck em MÍNIMO, voltar ao PALCO e fechar o app | O PALCO continua CHEIO; ao reabrir, o RITMO volta em MÍNIMO | |
+| 81 | No deck COMPACTO, tocar o teclado da tela | Todas as notas com a mesma força (velocity fixa), sem depender da altura do toque | |
+| 82 | RITMO num ritmo com poucas trilhas usadas: pintar uma célula, arrastar pintando várias, apagar a única nota de uma trilha | As linhas não pulam durante o gesto; a trilha esvaziada continua visível até trocar de parte ou de ritmo | |
+| 83 | RITMO: "+ trilha" e escolher uma trilha vazia | A trilha entra na grade selecionada e dá para pintar nela | |
+| 84 | SOM com o deck CHEIO: abrir cada família (analógico e FM) | Tudo alcançável; os cartões rolam quando não cabem; nada cortado sem rolagem | |
+| 85 | MIDI Learn: aprender um slider no cartão SOM e um botão no PÂNICO | O slider controla o volume do synth; o botão para tudo | |
+| 86 | Num tablet (se houver): PALCO, RITMO e MIX | Deck sempre CHEIO e sem alça; o RITMO mostra todas as trilhas; o MIX com faders em pé | |

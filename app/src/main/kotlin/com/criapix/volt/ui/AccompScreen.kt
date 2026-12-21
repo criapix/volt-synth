@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -55,15 +58,14 @@ private val HBEAT = Color(0xFF2A2F37)
 // ---- ACOMP tab ----
 
 /**
- * The ACOMP tab of BATERIA: one row per layer (preset, level, mute, octave, level glow), then the timbre lock,
- * learn split, the split note and MEMÓRIA.
+ * The layers of the ACOMP module: one row per layer (preset, level, mute, octave, level glow), then the timbre lock. The
+ * learn split, the split note and MEMÓRIA live in the module's first row ([AccompBar] large).
  */
 @Composable
-fun AccompTab(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modifier) {
+fun AccompTab(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modifier, tablet: Boolean = false) {
   val layers by accomp.layers.collectAsStateWithLifecycle()
   val timbreLock by accomp.timbreLock.collectAsStateWithLifecycle()
-  val split by accomp.split.collectAsStateWithLifecycle()
-  val memory by accomp.memory.collectAsStateWithLifecycle()
+  val rowH = AccompUi.layerRowDp(tablet).dp
   var picker by remember { mutableStateOf(-1) }
   val shape = RoundedCornerShape(8.dp)
   Column(modifier.background(VoltColors.panel, RoundedCornerShape(10.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -71,7 +73,7 @@ fun AccompTab(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modi
       val slot = layers.getOrNull(l) ?: continue
       val hue = AccompUi.layerHue(l)
       val heavy = slot.presetId?.let { accomp.isHeavy(it) } == true
-      Row(Modifier.fillMaxWidth().height(38.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.fillMaxWidth().height(rowH), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(Layers.LABELS[l], fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, color = hue, maxLines = 1, softWrap = false, modifier = Modifier.width(54.dp))
         Column(
           Modifier.weight(1f).fillMaxHeight().background(VoltColors.raised, shape).clickable { picker = l }.padding(horizontal = 9.dp),
@@ -88,7 +90,7 @@ fun AccompTab(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modi
           "NÍVEL", AccompUi.levelText(slot.level), start = { accomp.layers.value[l].level * 100f }, min = 0f, max = 100f, dpPerUnit = 1.2f,
           onValue = { accomp.setLevel(l, it / 100f) }, onTap = { accomp.setLevel(l, 0.8f) }, width = 70.dp, dim = slot.muted,
         )
-        DrumButton("MUDO", width = 56.dp, fill = if (slot.muted) VoltColors.danger else VoltColors.raised, color = if (slot.muted) Color.Black else VoltColors.dim) {
+        DrumButton("MUDO", width = 56.dp, height = rowH, fill = if (slot.muted) VoltColors.danger else VoltColors.raised, color = if (slot.muted) Color.Black else VoltColors.dim) {
           accomp.setMute(l, !slot.muted); onStep()
         }
         Column(Modifier.width(108.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
@@ -110,14 +112,6 @@ fun AccompTab(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modi
         if (timbreLock) "trocar de ritmo mantém os sons" else "trocar de ritmo troca os sons", fontSize = 10.sp, lineHeight = 13.sp,
         color = VoltColors.dim, maxLines = 2, modifier = Modifier.weight(1f),
       )
-      LearnTarget(Target.Action(MidiAction.ACC_LEARN_SPLIT)) { DrumButton("APRENDER SPLIT") { accomp.learnSplit(); onStep() } }
-      DragValueBox(
-        "SPLIT", noteName(split), start = { accomp.split.value.toFloat() }, min = 24f, max = 96f, dpPerUnit = 6f,
-        onValue = { accomp.setSplit(it.toInt()) }, onTap = { accomp.setSplit(com.criapix.volt.accomp.AccompView.DEFAULT_SPLIT) }, width = 62.dp,
-      )
-      LearnTarget(Target.Action(MidiAction.ACC_MEMORY)) {
-        DrumButton("MEMÓRIA", fill = if (memory) AccompUi.HUE else VoltColors.raised, color = if (memory) Color.Black else VoltColors.dim) { accomp.toggleMemory(); onStep() }
-      }
     }
   }
   if (picker >= 0) LayerPresetPicker(accomp, picker, onPicked = onStep, onClose = { picker = -1 })
@@ -271,11 +265,25 @@ private fun HarmonyStepDialog(drums: DrumState, layer: Int, step: Int, onStep: (
 }
 
 /**
- * The ACOMP module (ui-reorg design 6.3). [page] 0 = CAMADAS (mode, chord, key and lock or split, learn split, memory, one row
- * per layer, timbre lock); 1 = HARMONIA (the part tabs, since it edits drums.editPart, and the BAI/ACO/PAD grid).
- * Contract owned by the spine; front F-ACOMP fills the body.
+ * The ACOMP module (ui-reorg design 6.3). [page] 0 = CAMADAS (mode, big chord, key and lock or split, learn split, memory,
+ * one row per layer, timbre lock; scrolls when it does not fit); 1 = HARMONIA (the part tabs, since it edits
+ * drums.editPart, and the BAI/ACO/PAD grid).
  */
 @Composable
 fun AccompModule(accomp: AccompState, drums: DrumState, page: Int, onStep: () -> Unit, modifier: Modifier = Modifier) {
-  if (page == 0) AccompTab(accomp, onStep, modifier.fillMaxSize()) else HarmoniaGrid(drums, onStep, modifier.fillMaxSize())
+  val tablet = LocalConfiguration.current.let { ShellLayout.of(it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat()).tablet }
+  if (page == 0) {
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      AccompBar(
+        accomp, onStep, Modifier.fillMaxWidth().background(VoltColors.panel, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp),
+        height = if (tablet) 44.dp else 38.dp, large = true,
+      )
+      AccompTab(accomp, onStep, Modifier.fillMaxWidth(), tablet = tablet)
+    }
+  } else {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      PartTabs(drums, onStep)
+      HarmoniaGrid(drums, onStep, Modifier.fillMaxWidth().weight(1f))
+    }
+  }
 }

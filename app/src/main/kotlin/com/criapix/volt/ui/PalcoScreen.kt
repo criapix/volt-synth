@@ -46,22 +46,20 @@ import com.criapix.volt.state.SynthState
 import kotlin.math.min
 import kotlin.math.sin
 
-private val NO_MODE = kotlinx.coroutines.flow.MutableStateFlow(0)
-
 /** The colour a note lights its key with: one hue per pitch class, so a chord reads as colours. */
 fun noteHue(note: Int): Color = Color.hsv(((note % 12) * 30f), 0.85f, 0.95f)
 
 /**
  * The on-screen keyboard (15 white keys from [base]); with [split] (SPLIT mode) the keys below it take the accompaniment's colour: the height of the touch sets the velocity, several fingers play
- * several notes, and each key lights with the loudness of the note it plays, whoever played it (this keyboard, MIDI or the arpeggiator).
+ * several notes (with [fixedVelocity] every touch plays at that velocity), and each key lights with the loudness of the note it plays, whoever played it (this keyboard, MIDI or the arpeggiator).
  */
 @Composable
-fun PerformanceKeyboard(state: SynthState, base: Int, dark: Boolean, modifier: Modifier = Modifier, split: Int? = null) {
+fun PerformanceKeyboard(state: SynthState, base: Int, dark: Boolean, modifier: Modifier = Modifier, split: Int? = null, fixedVelocity: Float? = null) {
   val live = LocalLive.current
   val frame = LocalFrame.current
   var pressed by remember { mutableStateOf(emptySet<Int>()) }
   Canvas(
-    modifier.pointerInput(base) {
+    modifier.pointerInput(base, fixedVelocity) {
       val playing = HashMap<PointerId, Int>()
       try {
         awaitPointerEventScope {
@@ -73,7 +71,7 @@ fun PerformanceKeyboard(state: SynthState, base: Int, dark: Boolean, modifier: M
               val old = playing[c.id]
               if (note != old) {
                 if (old != null) { state.noteOff(old); playing.remove(c.id) }
-                if (note != null) { state.noteOn(note, KeyboardLayout.velocity(c.position.y, h)); playing[c.id] = note }
+                if (note != null) { state.noteOn(note, DeckUi.velocity(fixedVelocity, c.position.y, h)); playing[c.id] = note }
               }
               c.consume()
             }
@@ -247,61 +245,6 @@ private fun MacroKnob(def: MacroDef, macros: Macros, state: SynthState, size: Dp
     bipolar = def.relative, hue = def.hue, feedback = feedback, onStart = { macros.begin(def) }, onReset = { macros.resetToDefault(def) },
     minWidth = size + 14.dp,
   )
-}
-
-/**
- * The PALCO screen, for playing: eight macros around the picture of the sound, and below them the performance controls
- * (arpeggiator, sustain, octave, bend, modulation) and the keyboard.
- */
-@Composable
-fun PalcoScreen(
-  state: SynthState, drums: DrumState, macros: Macros, fm: Boolean, base: Int, onBase: (Int) -> Unit, sustain: Boolean, onSustain: (Boolean) -> Unit,
-  onStep: () -> Unit, modifier: Modifier = Modifier, accomp: com.criapix.volt.accomp.AccompState? = null,
-) {
-  val defs = MacroDefs.of(fm)
-  val arpNorm by state.value(state.params["arp.on"]!!.id).collectAsStateWithLifecycle()
-  val ritmo by drums.ritmo.collectAsStateWithLifecycle()
-  var picker by remember { mutableStateOf(false) }
-  val accMode by (accomp?.mode ?: NO_MODE).collectAsStateWithLifecycle()
-  val accSplit by (accomp?.split ?: NO_MODE).collectAsStateWithLifecycle()
-  Column(modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF171523), Color(0xFF0B0C11)), center = Offset(450f, 150f), radius = 900f))) {
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
-      val knob = ((maxHeight.value / 2) - 30f).coerceIn(40f, 66f).dp
-      val column = (knob + 14.dp) * 2
-      Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MacroColumn(defs.subList(0, 4), macros, state, knob, onStep, Modifier.width(column).fillMaxHeight())
-        PortraitView(state, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)))
-        MacroColumn(defs.subList(4, 8), macros, state, knob, onStep, Modifier.width(column).fillMaxHeight())
-      }
-    }
-    // The arranger strip: only when a rhythm is loaded, one row between the portrait and the keyboard.
-    ritmo?.let { r ->
-      ArrangerStrip(drums, r.name, onPicker = { picker = true }, onStep = onStep, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp), accomp = accomp)
-    }
-    Row(Modifier.fillMaxWidth().height(104.dp).padding(start = 10.dp, end = 10.dp, bottom = 8.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Column(Modifier.width(150.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          PerfButton("ARP", arpNorm >= 0.5f, Hues.arp, Modifier.weight(1f).fillMaxHeight(), led = { it.arpPulse }) {
-            val p = state.params["arp.on"]!!; state.set(p.id, if (arpNorm >= 0.5f) 0f else 1f); onStep()
-          }
-          PerfButton("SEGURAR", sustain, Color(0xFFFFC66D), Modifier.weight(1f).fillMaxHeight()) { onSustain(!sustain); onStep() }
-        }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          PerfButton("OITAVA −", false, Hues.mixer, Modifier.weight(1f).fillMaxHeight()) { if (base > 24) onBase(base - 12); onStep() }
-          PerfButton("OITAVA +", false, Hues.mixer, Modifier.weight(1f).fillMaxHeight()) { if (base < 84) onBase(base + 12); onStep() }
-        }
-      }
-      Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        WheelStrip(true, state, Modifier.width(36.dp).fillMaxHeight())
-        WheelStrip(false, state, Modifier.width(36.dp).fillMaxHeight())
-      }
-      PerformanceKeyboard(
-        state, base, dark = true, modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)),
-        split = AccompUi.keyboardSplit(accMode, accSplit),
-      )
-    }
-  }
-  if (picker) RitmoPickerDialog(drums, onClose = { picker = false })
 }
 
 /**

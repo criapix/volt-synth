@@ -13,7 +13,9 @@ struct Event {
                        DrumArr,
                        // Accompaniment (accomp/accomp.h): AccompCmd a = AccCommand | (layer << 8), b = value.
                        // LayerParam a = (layer << 16) | param id, b = normalized (staged); LayerCommit a = layer
-                       AccompCmd, LayerParam, LayerCommit };
+                       AccompCmd, LayerParam, LayerCommit,
+                       // Mixer: a = bus (0 synth, 1 drums, 2 accompaniment), b = linear gain 0..4
+                       MixLevel };
   Type type;
   int32_t a;  // note, or parameter id
   float b;    // velocity 0..1, normalized parameter value, bend -1..1, wheel 0..1, sustain 0/1, aftertouch 0..1, breath 0..1

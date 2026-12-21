@@ -80,6 +80,8 @@ Além da bateria, cada ritmo traz um arranjo de **baixo**, **acorde** e **pad**,
 - **AUTO**: o harmonizador ouve a melodia, descobre o tom (ou usa o tom travado no cadeado) e escolhe os acordes nos tempos de troca do ritmo.
 - **SPLIT**: abaixo do ponto de divisão (F#3 por padrão; **APRENDER SPLIT** muda) a mão esquerda faz os acordes, dedilhados em qualquer inversão ou com atalhos de 1 dedo; acima, a melodia toca o synth. Com **MEMÓRIA**, o acorde continua depois de soltar.
 
+O botão **MIX** da barra de cima abre o mixer: volumes do INSTRUMENTO, da BATERIA e do ACOMP (e do baixo, do acorde e do pad), em dB, com mudo e medidor, guardados na sessão e independentes do preset, do kit e do ritmo; cada fader pode ser aprendido pelo MIDI Learn.
+
 A aba **HARMONIA** da BATERIA edita as trilhas BAI/ACO/PAD de cada parte (graus, aproximações, ligaduras); a aba **ACOMP** troca o som, o nível, o mudo e a oitava de cada camada. O leitor de acorde aparece também no PALCO, e os comandos podem ser aprendidos pelo MIDI Learn.
 
 ## Estado

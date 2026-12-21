@@ -64,6 +64,7 @@ fun TopBar(
   engineSwitch: @Composable () -> kotlin.Unit, viewSwitch: @Composable () -> kotlin.Unit,
   showKeys: Boolean = false, keyboardOpen: Boolean = false, onKeyboard: () -> kotlin.Unit = {},
   transport: @Composable () -> kotlin.Unit = {}, showSynthControls: Boolean = true,
+  onMix: () -> kotlin.Unit = {},
 ) {
   BoxWithConstraints(Modifier.fillMaxWidth()) {
   val compact = maxWidth < COMPACT_BAR
@@ -106,12 +107,17 @@ fun TopBar(
       )
     }
     val reduced = voiceLimit < 16
-    Column(Modifier.width(54.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-      Text(
-        if (reduced) "$voices/$voiceLimit" else "$voices vozes",
-        fontSize = 10.sp, lineHeight = 12.sp, color = if (reduced) VoltColors.danger else VoltColors.dim, maxLines = 1,
-      )
-      LevelMeter(Modifier.fillMaxWidth().height(6.dp))
+    // MIX: opens the mixer. Same 54 dp the voice count used; the reduced-polyphony warning stays inside it.
+    Column(
+      Modifier.width(54.dp).height(34.dp).background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable(onClick = onMix).padding(horizontal = 3.dp),
+      horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+      Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("MIX", fontSize = if (reduced) 9.sp else 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, color = VoltColors.text, maxLines = 1, softWrap = false)
+        if (reduced) Text("$voices/$voiceLimit", fontSize = 9.sp, lineHeight = 13.sp, color = VoltColors.danger, maxLines = 1, softWrap = false)
+      }
+      Box(Modifier.height(3.dp))
+      LevelMeter(Modifier.fillMaxWidth().height(5.dp))
     }
     BarButton("⋮", onClick = onMenu, width = 32.dp)
   }

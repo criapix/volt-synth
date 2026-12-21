@@ -103,7 +103,7 @@ if (VOLT_TESTS)
     target_sources(volt_tests PRIVATE tests/test_drum_perc.cpp)
   endif()
   # Plan 9 fronts' test files join the build as soon as they exist.
-  foreach(f test_layers.cpp test_style_v2.cpp test_accomp_chords.cpp test_accomp_harmonizer.cpp test_accomp_player.cpp test_accomp_e2e.cpp)
+  foreach(f test_layers.cpp test_style_v2.cpp test_accomp_chords.cpp test_accomp_harmonizer.cpp test_accomp_player.cpp test_accomp_e2e.cpp test_mix.cpp)
     if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/${f})
       target_sources(volt_tests PRIVATE tests/${f})
     endif()

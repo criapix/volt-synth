@@ -83,6 +83,15 @@ void Engine::accompState(int32_t* out) const {
   for (int i = 0; i < accomp::kAccStateInts; ++i) out[i] = accState_[i].load(std::memory_order_relaxed);
 }
 
+bool Engine::postMix(int bus, float gain) {
+  if (bus < 0 || bus >= kMixBuses) return true;  // ignored (nothing to queue); not a "full" condition
+  return post({Event::MixLevel, bus, clampf(gain, 0.0f, 4.0f)});
+}
+
+void Engine::mixState(int32_t* out) const {
+  for (int i = 0; i < kMixStateInts; ++i) out[i] = mixState_[i].load(std::memory_order_relaxed);
+}
+
 void Engine::setLayerVoiceCap(int layer, int n) {
   if (layer < 0 || layer >= drums::kLayers) return;
   LayerSlot& s = layers_[layer];
@@ -180,6 +189,9 @@ void Engine::handle(const Event& e) {
     }
     case Event::LayerCommit:
       if (e.a >= 0 && e.a < drums::kLayers) layers_[e.a].core->patchCommit();
+      break;
+    case Event::MixLevel:
+      if (e.a >= 0 && e.a < kMixBuses) mixTarget_[e.a] = clampf(e.b, 0.0f, 4.0f);
       break;
     case Event::Sustain: core_.setSustain(e.b > 0.5f); break;  // the layers ignore the pedal
     case Event::AllNotesOff:
@@ -314,13 +326,39 @@ void Engine::renderBlock() {
   }
 
   // 7. Mix: main synth (master volume, patch fade) + layers + drums, then the soft limiter.
+  // Each bus has a global mix gain (postMix), smoothed: per block it moves 10% of the way to its target (like the
+  // layer gains) and inside the block it ramps linearly, so there are no steps. At the default 1.0 the ramp is
+  // exactly 1.0 and the output is bit-identical to a mix without it.
+  float g0[kMixBuses], dg[kMixBuses], bpk[kMixBuses] = {};
+  for (int b = 0; b < kMixBuses; ++b) {
+    const float t = mixTarget_[b];
+    float g1 = mixGain_[b] + (t - mixGain_[b]) * 0.1f;
+    if (std::fabs(t - g1) < 1e-4f) g1 = t;
+    g0[b] = mixGain_[b];
+    dg[b] = (g1 - g0[b]) * (1.0f / (float)kBlock);
+    mixGain_[b] = g1;
+  }
   const float vol = core_.value(kMasterVolume) * core_.value(kMasterVolume) * 2.0f;
   float pk = 0.0f;
   for (int s = 0; s < kBlock; ++s) {
     const float fadeGain = core_.stepFade();
+    const float gs = g0[kMixSynth] + dg[kMixSynth] * (float)(s + 1);
+    const float gd = g0[kMixDrums] + dg[kMixDrums] * (float)(s + 1);
+    const float ga = g0[kMixAccomp] + dg[kMixAccomp] * (float)(s + 1);
     // The synth's patch fade must not touch the drums or the layers: they join after it, before the limiter.
-    const float synthL = blockL_[s] * vol * fadeGain, synthR = blockR_[s] * vol * fadeGain;
-    const float l = std::tanh(synthL + lsumL[s] + drumL_[s]), r = std::tanh(synthR + lsumR[s] + drumR_[s]);
+    // The synth's mix gain comes after its volume and fade (the portrait peak below therefore includes it).
+    const float synthL = blockL_[s] * vol * fadeGain * gs, synthR = blockR_[s] * vol * fadeGain * gs;
+    const float dL = drumL_[s] * gd, dR = drumR_[s] * gd;
+    const float aL = lsumL[s] * ga, aR = lsumR[s] * ga;
+    {
+      const float ms = std::fabs(synthL) > std::fabs(synthR) ? std::fabs(synthL) : std::fabs(synthR);
+      const float md = std::fabs(dL) > std::fabs(dR) ? std::fabs(dL) : std::fabs(dR);
+      const float ma = std::fabs(aL) > std::fabs(aR) ? std::fabs(aL) : std::fabs(aR);
+      if (ms > bpk[kMixSynth]) bpk[kMixSynth] = ms;
+      if (md > bpk[kMixDrums]) bpk[kMixDrums] = md;
+      if (ma > bpk[kMixAccomp]) bpk[kMixAccomp] = ma;
+    }
+    const float l = std::tanh(synthL + aL + dL), r = std::tanh(synthR + aR + dR);
     blockL_[s] = l; blockR_[s] = r;
     // The peak (it feeds the synth's live portrait) measures the synth alone, before the drums and layers join.
     float pl = l, pr = r;
@@ -329,6 +367,7 @@ void Engine::renderBlock() {
     if (a > pk) pk = a;
   }
   peak_.store(pk, std::memory_order_relaxed);
+  for (int b = 0; b < kMixBuses; ++b) mixState_[b].store((int32_t)(clampf(bpk[b], 0.0f, 4.0f) * 1000.0f), std::memory_order_relaxed);
   activeVoices_.store(core_.activeVoices(), std::memory_order_relaxed);
 
   // The accompaniment state: [0..5] from the logic, [6..8] the block peak of each layer * 1000.

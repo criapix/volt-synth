@@ -71,6 +71,8 @@ class ScreenIo(
   val drums: DrumState,
   /** The harmonic accompaniment (acomp design 8); null in previews and tests that do not need it. */
   val accomp: com.criapix.volt.accomp.AccompState? = null,
+  /** The global mixer (INSTRUMENTO / BATERIA / ACOMP levels); null in previews and tests. */
+  val mix: com.criapix.volt.mix.MixState? = null,
   val onExport: () -> kotlin.Unit,
   val onImport: () -> kotlin.Unit,
   /** Saves a .syx: suggested file name (without extension), the bytes, and the message shown when it worked. */
@@ -121,7 +123,7 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
     onDispose { if (state.observer === live) state.observer = null }
   }
   LaunchedEffect(live) {
-    while (true) { withFrameNanos { live.update(); io.drums.poll(); io.accomp?.poll(); frame.longValue++ } }
+    while (true) { withFrameNanos { live.update(); io.drums.poll(); io.accomp?.poll(); io.mix?.poll(); frame.longValue++ } }
   }
   LaunchedEffect(current.id, fm) { macros.reset() }
 
@@ -138,6 +140,7 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
   var saving by remember { mutableStateOf(false) }
   var settings by remember { mutableStateOf(false) }
   var keyboard by rememberSaveable { mutableStateOf(false) }
+  var mixer by remember { mutableStateOf(false) }
 
   // A MIDI controller moved a parameter in a family that is not on screen: flash that family tile.
   LaunchedEffect(external.seq) {
@@ -181,7 +184,7 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
           onPrev = { model.step(-1) }, onNext = { model.step(1) }, onBrowse = { browser = true },
           onSave = { saving = true },
           onPanic = { sustain = false; state.sustain(false); state.allNotesOff() },
-          onMenu = { settings = true },
+          onMenu = { settings = true }, onMix = { mixer = true },
           learnActive = learnActive, onMidi = { io.learn.setActive(!learnActive) },
           engineSwitch = {
             LearnTarget(Target.Param(engineType.name)) {
@@ -230,6 +233,7 @@ fun VoltScreen(model: AppModel, io: ScreenIo) {
       if (browser) PresetBrowser(model, io, onClose = { browser = false })
       if (saving) SaveDialog(model, onClose = { saving = false })
       if (settings) SettingsDialog(state, io, onClose = { settings = false }, onMidiMap = { midiMap = true })
+      if (mixer) io.mix?.let { MixerDialog(it, io.accomp, onClose = { mixer = false }) }
       if (midiMap) MidiMapDialog(state, io, onClose = { midiMap = false })
     }
   }

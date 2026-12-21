@@ -46,6 +46,8 @@ class MidiDispatch(
   private val onProgram: (Int) -> kotlin.Unit = {},
   private val clock: () -> Long = System::nanoTime,
   private val drums: DrumSink? = null,
+  /** A controller moved a mixer fader: the Target.Param name ("mix.synth"...) and the position 0..1. The app posts it to the UI thread. */
+  private val onMix: (String, Float) -> kotlin.Unit = { _, _ -> },
 ) {
   /** A controller is detached from [param] and must be brought to [value] (normalized) to take over. */
   data class Pickup(val param: Int, val value: Float)
@@ -182,6 +184,8 @@ class MidiDispatch(
     when (val t = b.target) {
       is Target.Action -> if (fires(b, src, prev, value)) { log("MIDI ação ${t.action.key}"); onAction(t.action) }
       is Target.Param -> {
+        // Mixer faders are not synth parameters: CC 0..127 is the fader position, with no soft takeover.
+        if (t.name.startsWith("mix.")) { onMix(t.name, value / 127f); return }
         val p = params[t.name] ?: return
         val onOff = p.curve == Curve.STEP && p.min == 0f && p.max == 1f
         if (b.tap && onOff) {

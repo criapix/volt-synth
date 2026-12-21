@@ -64,4 +64,10 @@ object Native {
   external fun layerPatch(layer: Int, values: FloatArray): Boolean
   /** Fills 12 ints, layout of engine accomp/accomp.h ([com.criapix.volt.accomp.AccompView]). */
   external fun accompState(out: IntArray)
+
+  // Mixer (mix/MixOut).
+  /** Mix gain (linear, 0..4, 1 = unity) of bus 0 synth, 1 drums, 2 accompaniment. False when the queue is full. */
+  external fun mixLevel(bus: Int, gain: Float): Boolean
+  /** Fills 3 ints: each bus's block peak after its mix gain, before the limiter, * 1000 (0..4000). */
+  external fun mixState(out: IntArray)
 }

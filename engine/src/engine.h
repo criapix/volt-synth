@@ -16,6 +16,11 @@
 
 namespace volt {
 
+// Mixer buses (Engine::postMix / mixState).
+constexpr int kMixBuses = 3;
+constexpr int kMixStateInts = 3;
+enum MixBus : int { kMixSynth = 0, kMixDrums = 1, kMixAccomp = 2 };
+
 class Engine {
  public:
   Engine();
@@ -61,6 +66,12 @@ class Engine {
   bool postLayerPatch(int layer, const float* normalized, int count);
   // Any thread: accomp::kAccStateInts values, layout in accomp/accomp.h.
   void accompState(int32_t* out) const;
+  // ---- 3-bus mixer: a global gain per bus, independent of presets, kits and rhythms ----
+  // Any non-audio thread. Linear gain 0..4 (clamped) for bus 0 synth, 1 drums, 2 accompaniment (3 layers + room).
+  // Smoothed in the engine. Out-of-range bus: ignored (returns true). False only when the queue is full.
+  bool postMix(int bus, float gain);
+  // Any thread: kMixStateInts ints, the block peak of each bus after its mix gain and before the final limiter, *1000, 0..4000.
+  void mixState(int32_t* out) const;
   // Any thread. Caps how many voices a layer may use (1..its fixed limit: bass 2, chord 6, pad 6). The audio
   // callback's load governor lowers it under load (governor.h).
   void setLayerVoiceCap(int layer, int n);
@@ -108,6 +119,9 @@ class Engine {
   std::unique_ptr<drums::DrumMachine> drums_;  // allocated in the constructor, off the audio thread
   std::unique_ptr<accomp::Accompaniment> accomp_;
   std::atomic<int32_t> accState_[accomp::kAccStateInts];  // published once per block for accompState()
+  float mixTarget_[kMixBuses] = {1.0f, 1.0f, 1.0f};  // audio thread only
+  float mixGain_[kMixBuses] = {1.0f, 1.0f, 1.0f};    // smoothed
+  std::atomic<int32_t> mixState_[kMixStateInts] = {};
   LayerSlot layers_[drums::kLayers];
   std::unique_ptr<drums::DrumBus> room_;  // one room reverb shared by the three layers
   float roomSend_[kBlock];

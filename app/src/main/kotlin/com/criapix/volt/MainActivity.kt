@@ -24,6 +24,9 @@ import com.criapix.volt.drums.DrumKitLibrary
 import com.criapix.volt.accomp.AccompOut
 import com.criapix.volt.accomp.AccompState
 import com.criapix.volt.accomp.LibraryLayerPresets
+import com.criapix.volt.mix.MixOut
+import com.criapix.volt.mix.MixState
+import com.criapix.volt.mix.MixTargets
 import com.criapix.volt.drums.DrumOut
 import com.criapix.volt.drums.DrumState
 import com.criapix.volt.midi.MidiAction
@@ -65,6 +68,11 @@ private object NativeAccomp : AccompOut {
   override fun state(out: IntArray) = Native.accompState(out)
 }
 
+private object NativeMix : MixOut {
+  override fun level(bus: Int, gain: Float) = Native.mixLevel(bus, gain)
+  override fun state(out: IntArray) = Native.mixState(out)
+}
+
 private object NativeDrums : DrumOut {
   override fun setParam(id: Int, normalized: Float) = Native.drumSetParam(id, normalized)
   override fun loadKit(values: FloatArray) = Native.drumLoadKit(values)
@@ -87,6 +95,7 @@ class MainActivity : ComponentActivity() {
   private lateinit var prefs: Prefs
   private lateinit var drums: DrumState
   private lateinit var accomp: AccompState
+  private lateinit var mix: MixState
 
   private val logLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
     if (uri == null) return@registerForActivityResult
@@ -164,6 +173,8 @@ class MainActivity : ComponentActivity() {
     drums.onRitmoLoaded = { r, chosen -> accomp.onRitmo(r, chosen) }
     drums.restore()
     accomp.restore()
+    mix = MixState(NativeMix, File(filesDir, "mix-session.json")) { AppLog.log(it) }
+    mix.restore()
 
     val main = Handler(Looper.getMainLooper())
     val learn = MidiLearn(MidiMap.decode(prefs.midiMap)) { prefs.midiMap = it }
@@ -193,6 +204,7 @@ class MainActivity : ComponentActivity() {
       },
       onProgram = { n -> main.post { model.programChange(n) } },
       drums = drums,
+      onMix = { name, pos -> main.post { MixTargets.apply(name, pos, mix, accomp) } },
     ).apply {
       channel = prefs.midiChannel
       drumChannel = prefs.drumChannel
@@ -222,7 +234,7 @@ class MainActivity : ComponentActivity() {
           set(v) { prefs.maxVoices = v; Native.setMaxVoices(v); AppLog.log("polifonia máxima: $v") }
       },
       haptics = Haptics(this, prefs),
-      learn = learn, pickup = dispatch.pickup, midiSettings = midiSettings, drums = drums, accomp = accomp,
+      learn = learn, pickup = dispatch.pickup, midiSettings = midiSettings, drums = drums, accomp = accomp, mix = mix,
       onExport = { exportLauncher.launch("volt-presets.json") },
       onExportLog = { logLauncher.launch("volt-log.txt") },
       version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?",
@@ -254,6 +266,7 @@ class MainActivity : ComponentActivity() {
     model.persist()
     drums.persist()
     accomp.persist()
+    mix.persist()
     midi.stop()
     Native.allNotesOff()
     Native.stop()

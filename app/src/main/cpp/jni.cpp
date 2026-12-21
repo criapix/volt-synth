@@ -140,6 +140,15 @@ JNI(jboolean, layerPatch)(JNIEnv* env, jobject, jint layer, jfloatArray values) 
   env->GetFloatArrayRegion(values, 0, count, buf);
   return g_audio.engine().postLayerPatch(layer, buf, count) ? JNI_TRUE : JNI_FALSE;
 }
+JNI(jboolean, mixLevel)(JNIEnv*, jobject, jint bus, jfloat gain) {
+  return g_audio.engine().postMix(bus, gain) ? JNI_TRUE : JNI_FALSE;
+}
+JNI(void, mixState)(JNIEnv* env, jobject, jintArray out) {
+  int32_t buf[volt::kMixStateInts];
+  g_audio.engine().mixState(buf);
+  const jsize n = env->GetArrayLength(out);
+  env->SetIntArrayRegion(out, 0, n < volt::kMixStateInts ? n : volt::kMixStateInts, reinterpret_cast<const jint*>(buf));
+}
 JNI(void, accompState)(JNIEnv* env, jobject, jintArray out) {
   int32_t buf[volt::accomp::kAccStateInts];
   g_audio.engine().accompState(buf);

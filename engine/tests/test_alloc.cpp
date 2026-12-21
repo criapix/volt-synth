@@ -277,10 +277,13 @@ TEST(alloc_layers_styles_with_tonal_tracks_and_accomp_commands_never_touch_the_h
     if (round % 13 == 0) e.post({Event::NoteOn, 30 + (int)(rng.next() % 50), 0.8f});
     if (round % 13 == 6) e.post({Event::NoteOff, 30 + (int)(rng.next() % 50), 0.0f});
     if (round % 120 == 100) e.post({Event::AllNotesOff, 0, 0.0f});
+    if (round % 7 == 2) e.postMix((int)(rng.next() % 4), rng.unipolar() * 4.0f);
     if (round % 19 == 0) e.postStyle(style.data(), (int)style.size(), (rng.next() & 1) != 0);
     e.render(buf, 1 + (int)(rng.next() % 512));
     int32_t st[accomp::kAccStateInts];
     e.accompState(st);
+    int32_t ms[kMixStateInts];
+    e.mixState(ms);
   }
   CHECK(g_allocs.load() == before);
   e.render(buf, 512);

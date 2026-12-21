@@ -25,7 +25,7 @@ enum Model : int {
   kFm,          // FM: two operator pairs with exponential envelopes (bells, metallic toms, cymbals)
   kModalDrum,   // modal: membrane modes plus shell, excited by stick, mallet or brush (acoustic kick and toms)
   kModalSnare,  // modal: membrane plus snare wires (acoustic snare, brushes)
-  kCymbal,      // modal/noise: dense inharmonic modes (acoustic hats, crash, ride with bell)
+  kCymbal,      // noise-excited wide bands + few ping/bell modes (acoustic hats, crash, ride with bell)
   kPandeiro,    // modal skin + jingles (platinelas): arranger design 6.1
   kChocalho,    // granular noise shaker: ganzá, caxixi, shaker, guiro
   kCuica,       // friction drum: sine with pitch glide and a formant

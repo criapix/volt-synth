@@ -32,6 +32,22 @@ object Hues {
   val fmLfo = Color(0xFFA98BFF)
   val controllers = Color(0xFF91A7FF)
 
+  // Drum families (BATERIA screen).
+  val drumGraves = Color(0xFFFFB02E)  // amber: kick and toms
+  val drumCaixa = Color(0xFFFF5A5A)   // red: snare and clap
+  val drumMetais = Color(0xFF3FD0E8)  // cyan: hats, crash, ride
+  val drumPerc = Color(0xFFB58CFF)    // violet: percussion
+
+  fun family(f: com.criapix.volt.drums.DrumFamily): Color = when (f) {
+    com.criapix.volt.drums.DrumFamily.GRAVES -> drumGraves
+    com.criapix.volt.drums.DrumFamily.CAIXA -> drumCaixa
+    com.criapix.volt.drums.DrumFamily.METAIS -> drumMetais
+    com.criapix.volt.drums.DrumFamily.PERC -> drumPerc
+  }
+
+  /** The hue of drum track [t]. */
+  fun drum(t: Int): Color = family(com.criapix.volt.drums.DrumTracks.family(t))
+
   /** OP1..OP6, red to violet. */
   val operators = listOf(
     Color(0xFFFF6B6B), Color(0xFFFFA94D), Color(0xFFFFD43B),

@@ -1,0 +1,72 @@
+# Jazz valsa: 3/4 com escovinhas, prato no 1, 2, 2-e e 3, chimbal no 2, bumbo em pluma.
+nome = Jazz valsa
+categoria = Latino e Jazz
+bpm = 150
+compasso = 3/4
+passos = 9
+batida = 3
+swing = 50
+kit = 08-jazz-escovinha
+BAIXO  = 011-baixo-redondo
+ACORDE = 075-vibrafone
+PAD    = 106-cordas-lentas
+setima = sim
+
+[INTRO]
+CND  x..x.xx..|x..x.xx..
+CHF  ...x..x..|...x..x..
+BUM  g........|g........
+CX   .........|..g..g..g
+BAI  1........|1........
+ACO  .........|...x..x..
+
+[A]
+CND  x..x.xx..|x..x.xx..
+CHF  ...x.....|...x.....
+BUM  g........|g........
+CX   ..g..g...|.....g..g
+BAI  1........|1.....5..
+ACO  ...x..x..|...x..x..
+
+[B]
+CND  X..x.xx.x|X..x.xx..
+CHF  ...x..x..|...x..x..
+ATQ  X........|.........
+BUM  x........|g..g.....
+CX   ..g.gx..g|..g..g.xg
+BAI  1........|1..3..5..
+ACO  ...x..X..|...x..X..
+
+[AA]
+CND  x..x.x...
+CX   .....gxgx
+BAI  1..3..5..
+ACO  ...x..x..
+
+[AB]
+CND  x..x.x...
+CX   x.gx.gx.x
+TA   ......x.x
+BAI  1.....5..
+
+[BA]
+CND  x..x.xx..
+CX   x..x.xgxg
+TM   .......x.
+BAI  1..5..3..
+ACO  ...x..x..
+
+[BB]
+CND  x..x.x...
+CX   x.gxgxgxx
+TG   ......xx.
+BAI  1..g..5..
+
+[FINAL]
+CND  x..x.xx..|.........
+CHF  ...x..x..|.........
+BUM  g........|X........
+CX   ..g..g...|X........
+ATQ  .........|X........
+BAI  1........|1--------
+ACO  ...x..x..|X--------

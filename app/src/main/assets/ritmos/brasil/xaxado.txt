@@ -1,0 +1,87 @@
+# Passos = 16: um compasso de 16 semicolcheias (dois compassos 2/4 em semicolcheias; a pulsação cai nos passos 0, 4, 8, 12). Xaxado: rápido e seco, zabumba pulsando com bacalhau, triângulo cheio; B dobra o bumbo e abre o pandeiro.
+nome = Xaxado
+categoria = Brasil
+bpm = 132
+compasso = 2/4
+passos = 16
+batida = 4
+swing = 50
+kit = 10-latino
+P1 = zabumba
+P2 = triangulo
+P3 = ganza
+P4 = pandeiro
+BAIXO  = 011-baixo-redondo
+ACORDE = 073-orgao
+PAD    = 100-pad-com-chorus
+
+[INTRO]
+BUM  ................|X...X...X...X...
+P1   ................|X.t.X.tXX.t.X.tX
+P2   xxmxxxmxxxmxxxmx|xxmxxxmxxxmxxxmx
+P3   ................|xmxmxmxmxmxmxmxm
+BAI  1.......5.......|1.1.5.1.1.1.5.1.
+ACO  ................|x.x.x.x.x.x.x.x.
+
+[A]
+BUM  X...X...X...X...
+P1   X.t.X.tXX.t.X.tX
+P2   xxmxxxmxxxmxxxmx
+P3   xmxmxmxmxmxmxmxm
+BAI  1.1.5.1.1.1.5.1.
+ACO  x.x.x.x.x.x.x.x.
+
+[B]
+BUM  X.X.X.X.X.X.X.X.
+CX   ..m...m...m...m.
+P1   X.tXX.tXX.tXX.tX
+P2   xxmxxxmxxxmxxxmx
+P3   XmxmXmxmXmxmXmxm
+P4   x.smxsmsx.smxsms
+BAI  1.5.1.5.1.5.1.5.
+ACO  X.x.X.x.X.x.X.x.
+
+[AA]
+BUM  X...X...........
+P1   X.t.X.tXX.t.XtXt
+P2   xxmxxxmxxxxxxxmx
+P3   xmxmxmxm........
+BAI  1.1.5.1.1.1.5.1.
+ACO  x.x.x.x.........
+
+[AB]
+BUM  X...X...........
+CX   ........m.m.mmmm
+P1   X.t.X.tXXtXtXXXX
+P2   xxmxxxmxxxxxxxxx
+P3   xmxmxmxm........
+BAI  1.1.5.1.1.5.1.5^
+ACO  x.x.x.x.........
+
+[BA]
+BUM  X.X.X.X.........
+CX   ..m...m.........
+P1   X.tXX.tXX.t.....
+P2   xxmxxxmxxxmx....
+P3   XmxmXmxm........
+P4   x.smxsms........
+BAI  1.5.1.5.1.1.5.1.
+ACO  X.x.X.x.........
+
+[BB]
+BUM  X.X.X.X.........
+CX   ..m...m.m.m.mmmm
+P1   X.tXX.tXXtXtXtXX
+P2   xxmxxxmx........
+P3   XmxmXmxm........
+P4   x.smxsmsxsxsxsxs
+BAI  1.5.1.5.1.5.1.5^
+ACO  X.x.X.x.........
+
+[FINAL]
+BUM  X...X...X...X...|X...............
+P1   X.t.X.tXX.t.X.tX|X...............
+P2   xxmxxxmxxxmxxxmx|x...............
+P3   xmxmxmxmxmxmxmxm|x...............
+BAI  1.1.5.1.1.1.5.1.|1---------------
+ACO  x.x.x.x.x.x.x.x.|X---------------

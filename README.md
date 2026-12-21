@@ -47,11 +47,54 @@ Seis operadores, 32 algoritmos, envelopes de 4 taxas e 4 níveis, escala de tecl
   </tr>
 </table>
 
+### Bateria eletrônica
+
+Uma terceira tela, **BATERIA**, com um sequenciador de 16 trilhas e dez kits. Nenhuma amostra: cada peça é sintetizada na hora por um de 15 modelos (bumbo e caixa analógicos no estilo 808 e 909, tons, palmas, metais de seis osciladores quadrados para chimbal e prato, cowbell, aro, FM com dois pares de operadores e modelos modais de membrana e caixa com esteira). Uma etapa de "era digital" (taxa de amostragem, bits e compressão µ-law) aproxima o som das máquinas de 8 bits dos anos 80, e a bateria tem o próprio bus: saturação, compressor e uma sala com gate.
+
+- **Kits de fábrica**: Ritmo 808, Ritmo 909, Linn, DMX, Ritmo 707, Rock, Jazz baqueta, Jazz escovinha, Estúdio e Latino. São sons inspirados nessas máquinas e estilos, feitos do zero, sem amostras nem ROMs.
+- **Sequenciador**: até 64 passos, cada trilha com o próprio comprimento (polirritmo), swing, velocity, acento, flam, ratchet (até 4x), probabilidade e microtiming por passo; mute e solo; a troca de padrão espera o fim do compasso.
+- **Pads na tela e REC**: os pads tocam na hora; com REC ligado, o que você toca entra no passo mais próximo.
+- **MIDI**: a bateria escuta o canal 10 (configurável) com o mapa General MIDI (36 bumbo, 38 caixa, 42 chimbal…). O arpejador do synth segue o BPM da bateria enquanto ela toca.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/11-bateria.png" alt="Tela BATERIA com o padrão tocando"><br><sub><b>BATERIA</b>: a grade de 12 trilhas nas cores das famílias e os pads.</sub></td>
+    <td width="50%"><img src="docs/screenshots/12-bateria-peca.png" alt="Editor de uma peça da bateria"><br><sub><b>Peça</b>: modelo, afinação, decay, era e os parâmetros do modelo, com a forma de onda da última batida.</sub></td>
+  </tr>
+</table>
+
+### Ritmos e arranjador
+
+O seletor **RITMO** traz 40 ritmos de fábrica, 16 do Brasil (samba, samba-enredo, pagode, bossa nova, baião, xote, forró, xaxado, frevo, maracatu, ijexá, axé, samba-rock, sertanejo, sertanejo universitário, MPB balada) e 24 do resto do mundo (rock, pop, punk, shuffle, country, funk, disco, house, hip-hop, reggae, soul, gospel, salsa, cha-cha, bolero, tango, jazz…). Cada ritmo tem oito partes, como nos teclados arranjadores: **INTRO**, as variações **A** e **B**, quatro viradas (A→A, A→B, B→A, B→B) e **FINAL**. A troca de variação passa pela virada no fim do compasso; o FINAL para a bateria sozinho; com **SYNC** armado, a primeira nota que você toca dá a partida.
+
+- **16 trilhas**: as 10 da bateria e 6 de percussão (surdo, tamborim, pandeiro, agogô, ganzá, cuíca, congas, bongô, timbales, clave e outras receitas), todas sintetizadas, com articulação por passo (tapa, platinela, abafado, aro…).
+- **Cada ritmo traz o kit**, a menos que o cadeado do kit esteja fechado.
+- **A grade edita a parte selecionada**; a primeira edição de um ritmo de fábrica cria uma cópia "Nome (meu)" em Meus ritmos, que dá para renomear, exportar e importar.
+- **Os botões do arranjador** aparecem também no PALCO e podem ser aprendidos pelo MIDI Learn.
+
+### Acompanhamento harmônico
+
+Além da bateria, cada ritmo traz um arranjo de **baixo**, **acorde** e **pad**, tocados por três camadas do synth com presets do próprio Volt. A barra **ACOMP** escolhe o modo:
+
+- **MANUAL**: só a bateria acompanha; o teclado inteiro toca o synth.
+- **AUTO**: o harmonizador ouve a melodia, descobre o tom (ou usa o tom travado no cadeado) e escolhe os acordes nos tempos de troca do ritmo.
+- **SPLIT**: abaixo do ponto de divisão (F#3 por padrão; **APRENDER SPLIT** muda) a mão esquerda faz os acordes, dedilhados em qualquer inversão ou com atalhos de 1 dedo; acima, a melodia toca o synth. Com **MEMÓRIA**, o acorde continua depois de soltar.
+
+O botão **MIX** da barra de cima abre o mixer: volumes do INSTRUMENTO, da BATERIA e do ACOMP (e do baixo, do acorde e do pad), em dB, com mudo e medidor, guardados na sessão e independentes do preset, do kit e do ritmo; cada fader pode ser aprendido pelo MIDI Learn.
+
+A aba **HARMONIA** da BATERIA edita as trilhas BAI/ACO/PAD de cada parte (graus, aproximações, ligaduras); a aba **ACOMP** troca o som, o nível, o mudo e a oitava de cada camada. O leitor de acorde aparece também no PALCO, e os comandos podem ser aprendidos pelo MIDI Learn.
+
 ## Estado
 
-Versão 1.1.0. Motor analógico (planos 1 a 5): motor C++ de 16 vozes (3 osciladores, filtro Ladder / Roland 12 dB / Roland 24 dB / Prophet, 2 envelopes, 2 LFOs, poly-mod, modos poly/mono/legato/unison), saída de áudio Oboe de baixa latência, entrada MIDI USB com mapa de controladores de fábrica, a tela de toque (PALCO para tocar e PAINEL para editar, com famílias coloridas, knobs, desenhos e envelopes ao vivo), presets (64 de fábrica nivelados por medição, os seus, navegador, favoritos, importar/exportar, sessão restaurada), MIDI Learn, seis efeitos (distorção, phaser, flanger, chorus, delay, reverb), arpejador, teclado deslizante na tela e polifonia que cai sozinha quando o celular não acompanha (com teto manual de 8, 12 ou 16 vozes em ⋮). Há ainda ícone, "Sobre o Volt" e exportação de log.
+Versão 1.4.0. Motor analógico (planos 1 a 5): motor C++ de 16 vozes (3 osciladores, filtro Ladder / Roland 12 dB / Roland 24 dB / Prophet, 2 envelopes, 2 LFOs, poly-mod, modos poly/mono/legato/unison), saída de áudio Oboe de baixa latência, entrada MIDI USB com mapa de controladores de fábrica, a tela de toque (PALCO para tocar e PAINEL para editar, com famílias coloridas, knobs, desenhos e envelopes ao vivo), presets (64 de fábrica nivelados por medição, os seus, navegador, favoritos, importar/exportar, sessão restaurada), MIDI Learn, seis efeitos (distorção, phaser, flanger, chorus, delay, reverb), arpejador, teclado deslizante na tela e polifonia que cai sozinha quando o celular não acompanha (com teto manual de 8, 12 ou 16 vozes em ⋮). Há ainda ícone, "Sobre o Volt" e exportação de log.
 
 Motor FM de 6 operadores compatível com o DX7 (plano 6; núcleo msfa, extraído do Dexed pelo projeto Synth_Dexed), com os 32 algoritmos, o editor completo (famílias ALGORITMO · OPERADORES · PITCH · LFO), leitura e gravação de `.syx` (cartucho de 32 vozes e voz única) e aftertouch e breath vindos do MIDI. O que foi verificado: testes no PC (as 256 vozes dos cartuchos de fábrica soam, sem NaN e sem aperto do limitador, e a saída do motor coincide com a do msfa chamado direto), as telas e a importação e exportação de `.syx` no emulador, e o build do GitHub Actions a partir de um clone novo. No aparelho (Galaxy S25 Ultra com um Yamaha CK61), o autor testou e relatou que está funcionando; **não houve avaliação voz por voz, nem medição de CPU do FM no celular**.
+
+Bateria eletrônica (versão 1.2.0): 12 modelos sintetizados, 8 kits de fábrica, sequenciador de 12 trilhas com REC e pads, canal MIDI 10 e bus próprio. Verificado por testes no PC (cada peça de cada kit soa e morre, níveis do groove dentro de uma janela, nenhuma alocação no áudio, 3,5 % de um núcleo com 12 vozes por semicolcheia) e pela tela no emulador. No Galaxy S25 Ultra a tela funciona e a bateria tocando usa 4 % da carga do motor, sem estouros. **Os kits foram nivelados por medição; ninguém ainda os ouviu com atenção, e os pads, o REC e o MIDI não foram testados no aparelho** (veja os passos 37 a 47 de `docs/DEVICE-TEST.md`). Para ouvir no PC: `.\tools\render-presets.ps1 -Drums`.
+
+Arranjador de ritmos (versão 1.3.0): 40 ritmos com intro, variações A/B, viradas e final, 6 trilhas de percussão e três modelos novos (pandeiro, chocalho, cuíca). Verificado por testes no PC (318 do motor, 366 da JVM; os 40 ritmos renderizam sem estourar; o pior caso usa 5,9 % de um núcleo) e no emulador com a geometria do S25 Ultra (intro, viradas, final, sync, trava de kit, cópia "(meu)"). No Galaxy S25 Ultra (via adb) o arranjador fez intro, virada, final e sync, e o Samba com 6 percussões usa 4 % da carga do motor, sem estouros. **Ninguém ouviu os ritmos ainda** (passos 48 a 60 de `docs/DEVICE-TEST.md`). Para ouvir no PC: `.\tools\render-presets.ps1 -Ritmos`.
+
+Acompanhamento harmônico (versão 1.4.0): baixo, acorde e pad em três camadas do synth, nos modos MANUAL, AUTO (harmonizador tonal) e SPLIT (acordes na mão esquerda), com as trilhas tonais nos 40 ritmos. Verificado por testes no PC (404 do motor, inclusive ponta a ponta pelo motor; o AUTO acerta pelo menos 80 % dos acordes das melodias de teste entre 92 e 137 BPM; as três camadas cheias somam até 4,6 % de um núcleo sobre o synth com a bateria) e no emulador com a geometria do S25 Ultra. No Galaxy S25 Ultra (via adb) o SPLIT leu o acorde e deu a partida, e o Samba com as três camadas usa 4 % da carga do motor, sem estouros. **Ninguém ouviu ainda** (passos 61 a 72 de `docs/DEVICE-TEST.md`). Para ouvir no PC: `.\tools\render-presets.ps1 -Ritmos` e `-Harmonizador`.
 
 O que foi e o que não foi testado: o motor e os 64 presets são medidos por testes no PC (soam, não geram NaN, liberam as vozes, nível dentro de uma janela); a tela foi vista no emulador. **No aparelho, só foram ouvidos os 10 primeiros presets e o caminho CK61 → som (plano 1).** Os outros 54 presets, os efeitos, o arpejador, o teclado na tela, o MIDI Learn e a polifonia sob carga ainda não foram avaliados no celular: veja `docs/DEVICE-TEST.md`, `docs/PRESET-REVIEW.md` e `docs/NOTES.md`.
 

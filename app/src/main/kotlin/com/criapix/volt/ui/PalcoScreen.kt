@@ -41,19 +41,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.criapix.volt.drums.DrumState
 import com.criapix.volt.state.SynthState
 import kotlin.math.min
 import kotlin.math.sin
+
+private val NO_MODE = kotlinx.coroutines.flow.MutableStateFlow(0)
 
 /** The colour a note lights its key with: one hue per pitch class, so a chord reads as colours. */
 fun noteHue(note: Int): Color = Color.hsv(((note % 12) * 30f), 0.85f, 0.95f)
 
 /**
- * The on-screen keyboard (15 white keys from [base]): the height of the touch sets the velocity, several fingers play
+ * The on-screen keyboard (15 white keys from [base]); with [split] (SPLIT mode) the keys below it take the accompaniment's colour: the height of the touch sets the velocity, several fingers play
  * several notes, and each key lights with the loudness of the note it plays, whoever played it (this keyboard, MIDI or the arpeggiator).
  */
 @Composable
-fun PerformanceKeyboard(state: SynthState, base: Int, dark: Boolean, modifier: Modifier = Modifier) {
+fun PerformanceKeyboard(state: SynthState, base: Int, dark: Boolean, modifier: Modifier = Modifier, split: Int? = null) {
   val live = LocalLive.current
   val frame = LocalFrame.current
   var pressed by remember { mutableStateOf(emptySet<Int>()) }
@@ -91,12 +94,14 @@ fun PerformanceKeyboard(state: SynthState, base: Int, dark: Boolean, modifier: M
     for (i in 0 until KeyboardLayout.WHITES) {
       val note = KeyboardLayout.noteAt(i * kw + kw / 2, size.height - 1f, size.width, size.height, base) ?: continue
       val l = lit(note)
-      drawRoundRect(Hues.mix(whiteBase, noteHue(note), l * 0.9f), Offset(i * kw + 1f, 0f), Size(kw - 2f, size.height), CornerRadius(0f, 0f))
+      val white = if (split != null && note < split) Hues.mix(whiteBase, AccompUi.HUE, if (dark) 0.28f else 0.4f) else whiteBase
+      drawRoundRect(Hues.mix(white, noteHue(note), l * 0.9f), Offset(i * kw + 1f, 0f), Size(kw - 2f, size.height), CornerRadius(0f, 0f))
       if (l > 0.05f) drawRect(noteHue(note).copy(alpha = 0.25f * l), Offset(i * kw - 2f, size.height - 8.dp.toPx()), Size(kw + 4f, 8.dp.toPx()))
     }
     for ((left, note) in KeyboardLayout.blackKeys(base)) {
       val l = lit(note)
-      drawRect(Hues.mix(blackBase, noteHue(note), l * 0.9f), Offset(left * kw, 0f), Size(kw * 0.6f, size.height * 0.6f))
+      val black = if (split != null && note < split) Hues.mix(blackBase, AccompUi.HUE, 0.35f) else blackBase
+      drawRect(Hues.mix(black, noteHue(note), l * 0.9f), Offset(left * kw, 0f), Size(kw * 0.6f, size.height * 0.6f))
     }
   }
 }
@@ -250,11 +255,15 @@ private fun MacroKnob(def: MacroDef, macros: Macros, state: SynthState, size: Dp
  */
 @Composable
 fun PalcoScreen(
-  state: SynthState, macros: Macros, fm: Boolean, base: Int, onBase: (Int) -> Unit, sustain: Boolean, onSustain: (Boolean) -> Unit,
-  onStep: () -> Unit, modifier: Modifier = Modifier,
+  state: SynthState, drums: DrumState, macros: Macros, fm: Boolean, base: Int, onBase: (Int) -> Unit, sustain: Boolean, onSustain: (Boolean) -> Unit,
+  onStep: () -> Unit, modifier: Modifier = Modifier, accomp: com.criapix.volt.accomp.AccompState? = null,
 ) {
   val defs = MacroDefs.of(fm)
   val arpNorm by state.value(state.params["arp.on"]!!.id).collectAsStateWithLifecycle()
+  val ritmo by drums.ritmo.collectAsStateWithLifecycle()
+  var picker by remember { mutableStateOf(false) }
+  val accMode by (accomp?.mode ?: NO_MODE).collectAsStateWithLifecycle()
+  val accSplit by (accomp?.split ?: NO_MODE).collectAsStateWithLifecycle()
   Column(modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF171523), Color(0xFF0B0C11)), center = Offset(450f, 150f), radius = 900f))) {
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
       val knob = ((maxHeight.value / 2) - 30f).coerceIn(40f, 66f).dp
@@ -264,6 +273,10 @@ fun PalcoScreen(
         PortraitView(state, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)))
         MacroColumn(defs.subList(4, 8), macros, state, knob, onStep, Modifier.width(column).fillMaxHeight())
       }
+    }
+    // The arranger strip: only when a rhythm is loaded, one row between the portrait and the keyboard.
+    ritmo?.let { r ->
+      ArrangerStrip(drums, r.name, onPicker = { picker = true }, onStep = onStep, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp), accomp = accomp)
     }
     Row(Modifier.fillMaxWidth().height(104.dp).padding(start = 10.dp, end = 10.dp, bottom = 8.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Column(Modifier.width(150.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -282,9 +295,13 @@ fun PalcoScreen(
         WheelStrip(true, state, Modifier.width(36.dp).fillMaxHeight())
         WheelStrip(false, state, Modifier.width(36.dp).fillMaxHeight())
       }
-      PerformanceKeyboard(state, base, dark = true, modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)))
+      PerformanceKeyboard(
+        state, base, dark = true, modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)),
+        split = AccompUi.keyboardSplit(accMode, accSplit),
+      )
     }
   }
+  if (picker) RitmoPickerDialog(drums, onClose = { picker = false })
 }
 
 @Composable

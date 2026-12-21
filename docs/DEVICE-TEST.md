@@ -159,3 +159,60 @@ As telas novas foram vistas no emulador (landscape 2400 x 1080). No aparelho ain
 | 34 | PAINEL › Algoritmo: tocar num operador | Abre PAINEL › Operadores já nesse operador | |
 | 35 | Fazer o CK61 mandar um CC que mexe em parâmetro de outra família (por exemplo CC 74 estando em Efeitos) | O bloco da família na faixa pisca; o knob gira ao voltar para ela | |
 | 36 | Tocar com 8 a 16 notas, ver "Carga do motor" (⋮) | Anotar se os desenhos pesam: o pico de CPU e se há estouros comparados com a versão anterior | |
+
+## Bateria eletrônica (tela BATERIA, sequenciador e kits)
+A bateria foi vista no emulador e medida no PC. No S25 Ultra (via adb, sem ouvir) foram conferidos a tela, a troca de kit e a carga do motor (passo 46); o resto da tabela ainda falta. **Ninguém ouviu os kits com atenção ainda**: o timbre de cada peça é a parte que mais precisa do seu ouvido.
+
+| # | Passo | Esperado | Resultado |
+|---|---|---|---|
+| 37 | BATERIA: tocar nos 12 pads, um por vez | Cada peça soa na hora, sem atraso perceptível; o pad acende | |
+| 38 | Escolher cada um dos 8 kits (botão KIT) com o padrão tocando | A troca não estala; anotar para cada kit se lembra o original: 808, 909, LinnDrum, DMX, 707, Rock, Jazz baqueta, Jazz escovinha | |
+| 39 | Segurar o nome de uma trilha na grade (editor da peça): mexer em afinação, decay e nos parâmetros do modelo, TOCAR | O som muda como o nome diz; a forma de onda aparece em ÚLTIMA BATIDA | |
+| 40 | ▶ com o padrão Rock; mudar o BPM (arrastar e tocar no número) | Tempo firme; mudar o BPM não atrasa nem pula passos | |
+| 41 | Detalhe do passo (segurar um passo): acento, flam, ratchet 2x–4x, probabilidade 50 %, microtiming ±50 % | Cada um se ouve; probabilidade falha mais ou menos metade das vezes | |
+| 41b | PASSOS na barra: 32, depois 64; no editor do chimbal, PASSOS 12 (arrastar) | A grade mostra 32/64 colunas; o chimbal se desloca contra o bumbo (polirritmo); tocar no PASSOS do editor volta ao compasso | |
+| 42 | Trocar de padrão tocando | A troca espera o fim do compasso | |
+| 43 | REC ligado, tocar os pads no tempo | As batidas caem no passo mais próximo, sem atraso sistemático | |
+| 44 | CK61 no canal 10 (ou o canal escolhido em ⋮ → Configurações): notas 36, 38, 42, 46, 49, 51 | Bumbo, caixa, chimbal fechado, aberto, prato, condução | |
+| 45 | Synth e bateria juntos: o arpejador ligado com a bateria tocando | O arpejo segue o BPM da bateria; nada satura de forma estranha | |
+| 46 | ⋮ → Carga do motor com o kit Rock (sala ligada) e o padrão tocando, mais um acorde de 8 notas | Anotar a carga; no PC a bateria sozinha usa 3,5 % de um núcleo | S25 Ultra, 2026-12-20, sem o acorde: 4 % com o 808 e com o Rock, 0 estouros, AAudio exclusivo, bloco 96, latência de saída 8,4–10 ms |
+| 47 | Fechar o app e abrir de novo | O kit, os padrões e o BPM voltam como estavam | |
+
+## Arranjador de ritmos (versão 1.3.0)
+Visto no emulador com a geometria do S25 Ultra e no S25 Ultra via adb (passos 51, 52, 54, 55 e 60); **nada foi ouvido ainda**. O mais importante aqui é o seu ouvido: se cada levada soa como o estilo e se as viradas e finais caem no lugar.
+
+| # | Passo | Esperado | Resultado |
+|---|---|---|---|
+| 48 | RITMO: abrir o seletor, segurar um card | Toca a parte A como prévia; soltar para | |
+| 49 | Ouvir os 16 ritmos do Brasil (samba, bossa, baião, xote, frevo, maracatu…) | Cada um lembra o estilo; anotar os que não lembram | |
+| 50 | Ouvir os 24 do resto (rock, pop, funk, reggae, salsa, jazz…) | Idem | |
+| 51 | INTRO armado, depois ▶ | A introdução toca uma vez e entra em A | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba, ok |
+| 52 | Tocando A, apertar B | A virada A→B no fim do compasso, depois B | S25 Ultra, 2026-12-20 (via adb, sem ouvir): a virada A→B tocou e entrou em B |
+| 53 | VIRADA sozinha | Uma virada da variação atual, volta à mesma variação | |
+| 54 | FINAL | O final toca e a bateria para sozinha | S25 Ultra, 2026-12-20 (via adb, sem ouvir): ok |
+| 55 | SYNC armado, tocar uma nota no CK61 | A bateria começa junto com a nota | S25 Ultra, 2026-12-20 (via adb, sem ouvir): com uma tecla do PALCO (sem o CK61), ok |
+| 56 | Cadeado do kit fechado, trocar de ritmo | O kit não muda | |
+| 57 | Mudar um passo de um ritmo de fábrica | Aparece "Nome (meu)" em Meus ritmos; o de fábrica continua igual | |
+| 58 | PERCUSSÃO: segurar um passo do pandeiro e trocar a articulação | Polegar, tapa, platinela e abafado soam diferentes | |
+| 59 | Mapear INTRO/A/B/VIRADA/FINAL/SYNC no MIDI Learn a botões do CK61 | Os botões comandam o arranjador | |
+| 60 | ⋮ → Carga do motor com um ritmo de 6 percussões tocando mais um acorde | Anotar a carga; no PC o pior caso usa 5,9 % de um núcleo | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba na parte B, sem o acorde: 4 %, 0 estouros, AAudio exclusivo, bloco 96, latência de saída 9,3 ms |
+
+## Acompanhamento harmônico (versão 1.4.0)
+Visto no emulador com a geometria do S25 Ultra e no S25 Ultra via adb (passos 61, 63 e 72). **Nada foi ouvido.** O mais importante é o seu ouvido: se o baixo, o acorde e o pad seguem o acorde certo, na hora certa, e se o AUTO escolhe acordes que cabem na melodia.
+
+| # | Passo | Esperado | Resultado |
+|---|---|---|---|
+| 61 | Instalar por cima da 1.3.0 e abrir a BATERIA → HARMONIA | O ritmo da sessão já mostra as trilhas BAI/ACO/PAD | S25 Ultra, 2026-12-20 (via adb, sem ouvir): instalou por cima da 1.3.0; a sessão era "Funk carioca (meu)", cópia do usuário, que fica sem harmonia (só os de fábrica recebem); o Samba de fábrica mostra BAI/ACO |
+| 62 | ACOMP em MANUAL, tocar no CK61 com a bateria tocando | Só a bateria acompanha; o teclado inteiro toca o synth | |
+| 63 | SPLIT, SYNC armado, tocar Dó-Mi-Sol abaixo do F#3 | A bateria começa, o leitor mostra C, o baixo, o acorde e o pad entram em C | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba, com uma tecla do PALCO abaixo do split (1 dedo, sem o CK61): o leitor mostrou D e a bateria partiu |
+| 64 | SPLIT, 1 dedo: só o Dó; o Dó com uma tecla preta à esquerda; com uma branca à esquerda; com uma branca e uma preta | C, Cm, C7 e Cm7 (a tecla mais à direita é a raiz) | |
+| 65 | SPLIT com MEMÓRIA ligada, soltar a mão esquerda | O acorde continua; com a MEMÓRIA desligada, o acompanhamento para | |
+| 66 | Progressão C – Am – F – G na mão esquerda, melodia na direita | Os acordes trocam no tempo; a melodia sai pelo preset do synth | |
+| 67 | APRENDER SPLIT e tocar uma tecla | O ponto de divisão vai para a tecla; o teclado do PALCO pinta a região | |
+| 68 | AUTO, tocar uma melodia conhecida (Parabéns, Asa Branca, Garota de Ipanema) | Os acordes cabem na melodia e trocam nos tempos fortes | |
+| 69 | AUTO: travar o tom (cadeado) e mudar de tom | Com o tom travado, os acordes ficam no tom travado | |
+| 70 | ACOMP: trocar o som do acorde, mudar nível, MUDO e oitava | Cada camada muda sozinha; com a TRAVA DE TIMBRES, trocar de ritmo não muda os sons | |
+| 71 | Mapear ACOMP, MEMÓRIA, trava do tom e APRENDER SPLIT no MIDI Learn | Os botões do CK61 comandam o acompanhamento | |
+| 72 | ⋮ → Carga do motor com ritmo + acompanhamento + acorde no synth | Anotar a carga; no PC, as três camadas somam 12,2 % de um núcleo com 16 vozes do synth | S25 Ultra, 2026-12-20 (via adb, sem ouvir): Samba com as três camadas em D, sem acorde no synth: 4 %, 0 estouros, AAudio exclusivo, bloco 96, latência de saída 8,8 ms |
+| 73 | MIX (barra de cima): tocar com bateria e acompanhamento e equilibrar INSTRUMENTO, BATERIA e ACOMP | Cada fader muda só o seu som, sem estalo; trocar de preset, kit ou ritmo não muda o equilíbrio; reabrir o app mantém | |
+| 74 | MIDI Learn: aprender um slider do CK61 no fader BATERIA | O slider controla o volume da bateria | |

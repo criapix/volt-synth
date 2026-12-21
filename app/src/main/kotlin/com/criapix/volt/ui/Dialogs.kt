@@ -119,6 +119,23 @@ fun SettingsDialog(state: SynthState, io: ScreenIo, onClose: () -> kotlin.Unit, 
             )
           }
         }
+        Text("Canal MIDI da bateria", color = VoltColors.dim, fontSize = 12.sp)
+        var drumChannel by remember { mutableStateOf(io.midiSettings.drumChannel) }
+        // Wrapping, not scrolling: the default (10) must be visible without hunting for it.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+          Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          (listOf(-1) + (0..15)).forEach { c ->
+            val on = c == drumChannel
+            Text(
+              if (c < 0) "Desligado" else "${c + 1}", fontSize = 13.sp,
+              color = if (on) Color.Black else VoltColors.text,
+              modifier = Modifier.background(if (on) VoltColors.accent else VoltColors.raised, RoundedCornerShape(14.dp))
+                .clickable { drumChannel = c; io.midiSettings.drumChannel = c }.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+          }
+        }
         TextButton(onClick = { allParams = true }) { Text("Todos os parâmetros (lista)") }
         TextButton(onClick = { onClose(); onMidiMap() }) { Text("Controle MIDI (mapa, canal, captura suave)") }
         TextButton(onClick = { io.onExportLog() }) { Text("Salvar log…") }

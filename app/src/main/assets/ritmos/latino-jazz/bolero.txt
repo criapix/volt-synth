@@ -1,0 +1,96 @@
+# Bolero: lento e suave, clave, aro da caixa (cross-stick), martillo de bongô, maracas em colcheias.
+nome = Bolero
+categoria = Latino e Jazz
+bpm = 76
+compasso = 4/4
+passos = 16
+batida = 4
+swing = 50
+kit = 10-latino
+BAIXO  = 011-baixo-redondo
+ACORDE = 062-harpa
+PAD    = 050-cordas-suaves
+setima = sim
+P1 = clave
+P3 = conga
+P4 = bongo
+P5 = maracas
+P6 = guiro
+
+[INTRO]
+BUM  ................|x.......x.......
+CX   ................|....m.......m...
+P1   x.....x.....x...|....x...x.......
+P4   ................|m.x.m.x.m.x.m.x.
+P5   X.x.x.x.X.x.x.x.|X.x.x.x.X.x.x.x.
+BAI  1.......5.......|1.......5.....5.
+ACO  ................|x.....x.x.....x.
+PAD  w...............|w...............
+
+[A]
+BUM  x.......x.......|x.......x.....x.
+CX   ....m.......m...|....m.......m...
+P1   x.....x.....x...|....x...x.......
+P3   ....m...x...m...|....m...x...m.x.
+P4   m.x.m.x.m.x.m.x.|m.x.m.x.m.x.m.x.
+P5   X.x.x.x.X.x.x.x.|X.x.x.x.X.x.x.x.
+BAI  1.......5.....^.|1.......5.....5.
+ACO  x...x.x.x...x.x.|x...x.x.x...x.x.
+PAD  w...............|w...............
+
+[B]
+BUM  x.......x.......|x.......x.....x.
+CX   ....M.......m...|....M.......m.m.
+P1   x.....x.....x...|....x...x.......
+P3   ..m.s.x...m.s.x.|..m.s.x...m.s.x.
+P4   X.m.x.m.X.m.x.m.|X.m.x.m.X.m.x.m.
+P5   XgxgXgxgXgxgXgxg|XgxgXgxgXgxgXgxg
+P6   x...x.x.x...x.x.|x...x.x.x...x.xx
+BAI  1.......5.....^.|1.....5.5...3.5.
+ACO  x...x.x.x...x.x.|x...x.x.x...x.x.
+PAD  w...............|w...............
+
+[AA]
+CX   ....m.......m...
+P1   ....x...x.......
+P4   m.x.m.x.m.x.xxxx
+P5   X.x.x.x.X.x.x.x.
+BAI  1.......5...3.5.
+ACO  x...x.x.x...x.x.
+PAD  w...............
+
+[AB]
+P1   ....x...x.......
+P3   ....m...x.m.s.xx
+P4   x.x.x.x.xxxxxxxx
+CX   ....m...m...m.m.
+BAI  1.......5.3.5.8.
+PAD  w...............
+
+[BA]
+P1   ....x...x.......
+P3   ........x.x.m.s.
+P4   X.m.x.m.x.m.....
+P5   XgxgXgxgXg......
+BAI  1.....5.5.......
+ACO  x.....x.x.....x.
+PAD  w...............
+
+[BB]
+P1   ....x...x.......
+P4   x.x.xxxxxxxxxxxx
+P6   x.x.x.x.x.x.xxxx
+CX   ....m...m.m.mmmm
+BAI  1.......5.5.5.5.
+PAD  w...............
+
+[FINAL]
+BUM  x.......x.......|........X.......
+CX   ....m.......m...|................
+P1   x.....x.....x...|....x...X.......
+P3   ....m...x...m...|........S.......
+P4   m.x.m.x.m.x.m.x.|........X.......
+P5   X.x.x.x.X.x.x.x.|........X.......
+BAI  1.......5.....5.|........1-------
+ACO  x...x.x.x...x.x.|........X-------
+PAD  w...............|........w.......

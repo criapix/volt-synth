@@ -1,4 +1,4 @@
-{ "format": 1, "name": "Caixa", "category": "FX", "params": {
+{ "format": 1, "name": "Caixa", "category": "Perc", "params": {
   "voice.mode": 1, "voice.drift": 0.0,
   "osc1.wave": 2, "osc1.octave": 1, "osc1.level": 0.45,
   "pmod.fenv.pitch": 0.3,

@@ -1,4 +1,4 @@
-{ "format": 1, "name": "Órgão", "category": "Keys", "params": {
+{ "format": 1, "name": "Órgão", "category": "Organ", "params": {
   "voice.drift": 0.02,
   "osc1.wave": 3, "osc1.level": 1.0,
   "osc2.wave": 3, "osc2.octave": 1, "osc2.level": 0.8,

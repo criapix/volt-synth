@@ -34,8 +34,10 @@ class FactoryPresetsTest {
 
   @Test fun fileNamesStartWithAUniqueNumberAndFollowTheirCategoryRange() {
     // The library order is the file-name order, so the numbers group presets by category.
+    // The categories added later (shared with the FM voices) live in the range of the one they came from.
     val ranges = mapOf("Bass" to 10..19, "Lead" to 20..29, "Pad" to 30..39, "Brass" to 40..49,
-      "Strings" to 50..59, "Pluck" to 60..69, "Keys" to 70..79, "FX" to 80..89)
+      "Strings" to 50..59, "Pluck" to 60..69, "Guitar" to 60..69, "Keys" to 70..79, "Organ" to 70..79,
+      "Mallets" to 60..79, "FX" to 80..89, "Perc" to 80..89)
     val numbers = HashSet<Int>()
     for (f in files) {
       val n = f.name.substringBefore('-').toInt()

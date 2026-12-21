@@ -3,7 +3,8 @@ package com.criapix.volt.preset
 import java.io.File
 import java.util.UUID
 
-data class PresetRef(val id: String, val name: String, val category: String) {
+/** [fm]: the preset uses the FM engine (DX7 voices); false for the analog engine. */
+data class PresetRef(val id: String, val name: String, val category: String, val fm: Boolean = false) {
   val isUser: Boolean get() = id.startsWith(PresetLibrary.USER)
 }
 
@@ -56,14 +57,18 @@ class PresetLibrary(
   }
 
   private val jsonFactory: List<Pair<PresetRef, PresetFile>> = factory.list().mapNotNull { (stem, text) ->
-    runCatching { PresetCodec.decode(text) }.getOrNull()?.let { PresetRef(FACTORY + stem, it.name, it.category) to it }
+    runCatching { PresetCodec.decode(text) }.getOrNull()?.let { PresetRef(FACTORY + stem, it.name, it.category, it.isFm) to it }
   }
 
-  /** Cartridge voices: id factory:dx7-<stem>-<NN>, category "DX7 <STEM>". A broken cartridge is skipped. */
+  /**
+   * Cartridge voices: id factory:dx7-<stem>-<NN>, the category of [FactoryCategories] (the analog shelves), or
+   * "DX7 <STEM>" for a cartridge not in that table. A broken cartridge is skipped.
+   */
   private val cartridgeVoices: List<Pair<PresetRef, PresetFile>> = cartridges.list().sortedBy { it.first }.flatMap { (stem, bytes) ->
     try {
-      Dx7Codec.readBank(bytes, stem.uppercase()).presets.mapIndexed { i, p ->
-        PresetRef("${FACTORY}dx7-${stem.lowercase()}-${(i + 1).toString().padStart(2, '0')}", p.name, p.category) to p
+      Dx7Codec.readBank(bytes, stem.uppercase()).presets.mapIndexed { i, read ->
+        val p = FactoryCategories.of(stem, i)?.let { read.copy(category = it) } ?: read
+        PresetRef("${FACTORY}dx7-${stem.lowercase()}-${(i + 1).toString().padStart(2, '0')}", p.name, p.category, true) to p
       }
     } catch (e: PresetError) {
       log("PRESET cartucho ignorado: $stem (${e.message})")
@@ -86,7 +91,7 @@ class PresetLibrary(
   fun create(p: PresetFile): PresetRef {
     val stem = UUID.randomUUID().toString()
     write(File(userDir, "$stem.json"), p)
-    return PresetRef(USER + stem, p.name, p.category)
+    return PresetRef(USER + stem, p.name, p.category, p.isFm)
   }
 
   fun overwrite(id: String, p: PresetFile) {
@@ -149,7 +154,7 @@ class PresetLibrary(
   private fun userRefs(): List<PresetRef> = userDir.listFiles { f -> f.name.endsWith(".json") }.orEmpty()
     .mapNotNull { f ->
       runCatching { PresetCodec.decode(f.readText()) }.getOrNull()
-        ?.let { PresetRef(USER + f.name.removeSuffix(".json"), it.name, it.category) }
+        ?.let { PresetRef(USER + f.name.removeSuffix(".json"), it.name, it.category, it.isFm) }
     }
     .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 

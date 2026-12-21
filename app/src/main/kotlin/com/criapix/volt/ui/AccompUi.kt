@@ -103,13 +103,13 @@ object AccompUi {
   fun levelText(level: Float): String = "${(level.coerceIn(0f, 1f) * 100).toInt()} %"
 
   /**
-   * The preset picker's groups: by category label, the categories that suit the [layer] first (BAIXO: baixo; ACORDE: teclas,
-   * pluck; PAD: pad, cordas), then the rest in order of appearance. Presets keep their order inside a group.
+   * The preset picker's groups: by category label, the categories that suit the [layer] first (BAIXO: baixo; ACORDE: piano,
+   * teclas, órgão, dedilhados, pluck; PAD: pad, cordas), then the rest in order of appearance. Presets keep their order inside a group.
    */
   fun presetGroups(list: List<LayerPresetRef>, layer: Int): List<Pair<String, List<LayerPresetRef>>> {
     val preferred = when (layer) {
       Layers.BASS -> listOf("Baixo")
-      Layers.CHORD -> listOf("Teclas", "Pluck")
+      Layers.CHORD -> listOf("Piano", "Teclas", "Órgão", "Dedilhados", "Pluck")
       else -> listOf("Pad", "Cordas")
     }
     val groups = list.groupBy { categoryLabel(it.category) }

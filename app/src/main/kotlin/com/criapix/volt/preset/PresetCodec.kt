@@ -15,7 +15,10 @@ data class PresetFile(
   val params: Map<String, Float> = emptyMap(),
   /** Position (1..32) in the DX7 bank this voice was imported from; 0 when unknown. Orders bank export. */
   val slot: Int = 0,
-)
+) {
+  /** The preset uses the FM engine. */
+  val isFm: Boolean get() = params["engine.type"] == 1f
+}
 
 @Serializable
 data class BankFile(val format: Int = PresetCodec.FORMAT, val presets: List<PresetFile>)
@@ -25,7 +28,11 @@ class PresetError(message: String) : Exception(message)
 
 object PresetCodec {
   const val FORMAT = 1
-  val CATEGORIES = listOf("Bass", "Lead", "Pad", "Brass", "Strings", "Keys", "Pluck", "FX")
+  /** Category keys, in shelf order. Analog and FM presets share them. */
+  val CATEGORIES = listOf(
+    "Piano", "Keys", "Organ", "Bass", "Lead", "Pad", "Strings", "Brass", "Winds",
+    "Guitar", "Pluck", "Mallets", "Perc", "Voice", "FX",
+  )
 
   private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
 

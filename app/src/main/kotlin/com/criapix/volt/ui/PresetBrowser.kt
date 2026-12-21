@@ -116,7 +116,7 @@ fun PresetBrowser(model: AppModel, io: ScreenIo, onClose: () -> kotlin.Unit) {
               ) {
                 Column(Modifier.weight(1f)) {
                   Text(ref.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                  Text("${(positions[ref.id] ?: 0).toString().padStart(3, '0')} · ${categoryLabel(ref.category)} · ${if (ref.isUser) "meu" else "fábrica"}", fontSize = 11.sp, color = VoltColors.dim)
+                  Text("${(positions[ref.id] ?: 0).toString().padStart(3, '0')} · ${categoryLabel(ref.category)} · ${if (ref.fm) "FM" else "analógico"} · ${if (ref.isUser) "meu" else "fábrica"}", fontSize = 11.sp, color = VoltColors.dim)
                 }
                 Text(
                   if (ref.id in favorites) "★" else "☆", fontSize = 22.sp,

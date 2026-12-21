@@ -1,4 +1,4 @@
-{ "format": 1, "name": "Harpa", "category": "Pluck", "params": {
+{ "format": 1, "name": "Harpa", "category": "Guitar", "params": {
   "osc1.wave": 2,
   "osc2.wave": 0, "osc2.octave": 1, "osc2.level": 0.25,
   "filter.model": 1, "filter.cutoff": 3500, "filter.reso": 0.1, "filter.env": 0.3, "filter.keytrack": 0.7,

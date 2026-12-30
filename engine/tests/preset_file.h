@@ -144,7 +144,7 @@ inline std::vector<NoteEvent> phraseFor(const PresetFile& p) {
     chord(0.0, 1.0, {48, 55, 60, 64});
     chord(1.0, 1.0, {53, 57, 60, 65});
     note(2.0, 0.25, 72); note(2.3, 0.25, 74); note(2.6, 0.25, 76);
-  } else if (c == "FX") {
+  } else if (c == "FX" || c == "Perc") {
     note(0.0, 2.0, 60);
   } else {  // Pad, Strings, Brass, Init and anything else: held chords
     chord(0.0, 2.0, {48, 55, 60, 63});

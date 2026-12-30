@@ -3,7 +3,7 @@ package com.criapix.volt
 import android.content.Context
 import com.criapix.volt.preset.FavoriteStore
 
-class Prefs(context: Context) : FavoriteStore {
+class Prefs(context: Context) : FavoriteStore, com.criapix.volt.ui.DeckStore {
   private val p = context.getSharedPreferences("volt", Context.MODE_PRIVATE)
 
   var haptics: Boolean
@@ -33,6 +33,10 @@ class Prefs(context: Context) : FavoriteStore {
   var softTakeover: Boolean
     get() = p.getBoolean("softTakeover", true)
     set(v) = p.edit().putBoolean("softTakeover", v).apply()
+
+  /** The deck height per module (ui-reorg design 7), DeckPrefs' keys. */
+  override fun load(key: String): Int? = if (p.contains(key)) p.getInt(key, 0) else null
+  override fun save(key: String, value: Int) = p.edit().putInt(key, value).apply()
 
   // getStringSet returns a set that must not be modified; copy it.
   override fun load(): Set<String> = p.getStringSet("favorites", emptySet())!!.toSet()

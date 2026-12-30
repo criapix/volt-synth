@@ -129,4 +129,20 @@ class AccompUiTest {
     assertNull(HarmonyUi.cellAt(-1f, 5f, 160f, 90f, 16, 3, lengths))
     assertNull(HarmonyUi.cellAt(5f, 90f, 160f, 90f, 16, 3, lengths))
   }
+
+  @Test fun large_chord_readout_is_bigger_than_the_full_one() {
+    assertTrue(AccompUi.chordFontSp("C", compact = false, large = true) > AccompUi.chordFontSp("C", compact = false))
+    assertTrue(AccompUi.chordFontSp("C", false, true) > AccompUi.chordFontSp("Bbdim7", false, true))
+    assertEquals(26f, AccompUi.chordFontSp("C", false, true), 0.01f)
+  }
+
+  @Test fun layer_rows_are_34_on_a_phone_and_38_on_a_tablet() {
+    assertEquals(34f, AccompUi.layerRowDp(false), 0f)
+    assertEquals(38f, AccompUi.layerRowDp(true), 0f)
+  }
+
+  @Test fun manual_hint_and_mode_extras() {
+    assertTrue(AccompUi.MANUAL_HINT.contains("bateria"))
+    assertTrue(AccompUi.MANUAL_HINT.contains("teclado"))
+  }
 }

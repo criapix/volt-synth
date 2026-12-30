@@ -29,11 +29,31 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.criapix.volt.state.SynthState
 import kotlin.math.abs
 import kotlin.math.min
+
+/** Sizes of the SOM screen for the height it is given: the phone's short upper area gets a tighter layout. */
+object PainelLayout {
+  /** Below this height (dp) the screen uses the compact layout. */
+  const val COMPACT_BELOW = 260f
+
+  data class Spec(
+    val compact: Boolean, val familyStripDp: Float, val operatorTileDp: Float, val fxSingleRow: Boolean,
+    val topPadDp: Float, val gapDp: Float, val bottomPadDp: Float,
+  ) {
+    /** The height left to the cards under the strip. */
+    fun cardsDp(heightDp: Float): Float = (heightDp - topPadDp - familyStripDp - gapDp - bottomPadDp).coerceAtLeast(0f)
+  }
+
+  private val COMPACT = Spec(true, 40f, 40f, true, 4f, 4f, 6f)
+  private val ROOMY = Spec(false, 58f, 52f, false, 6f, 6f, 8f)
+
+  fun of(heightDp: Float): Spec = if (heightDp < COMPACT_BELOW) COMPACT else ROOMY
+}
 
 // ---- the strip of families ---------------------------------------------------------------------------------------------
 
@@ -118,8 +138,11 @@ private fun FamilyMini(family: Family, state: SynthState, modifier: Modifier) {
 
 /** One tile per family, each with a live picture of what is in it. [flash] lights a tile a MIDI controller just moved something in. */
 @Composable
-fun FamilyStrip(families: List<Family>, selected: String, flash: String?, state: SynthState, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-  Row(modifier.fillMaxWidth().height(58.dp).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+fun FamilyStrip(
+  families: List<Family>, selected: String, flash: String?, state: SynthState, onSelect: (String) -> Unit, modifier: Modifier = Modifier,
+  stripHeight: Dp = 58.dp,
+) {
+  Row(modifier.fillMaxWidth().height(stripHeight).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     families.forEach { f ->
       val on = f.id == selected
       val shape = RoundedCornerShape(10.dp)
@@ -168,7 +191,8 @@ private fun OperatorTile(n: Int, selected: Boolean, state: SynthState, onClick: 
         drawCircle(Color.White, radius = 2.5.dp.toPx(), center = Offset(x0 + ew * i / 4f, size.height - 6.dp.toPx() - (if (i == 4) l[3] else l[i - 1]) * (size.height - 14.dp.toPx())))
       }
       label(m, "OP$n", 8.dp.toPx(), 3.dp.toPx(), if (on) hue else VoltColors.dim, 13f, bold = true)
-      label(m, if (carrier) "PORTADORA" else "MODULADORA", 8.dp.toPx(), 22.dp.toPx(), if (carrier && on) hue else VoltColors.dim, 7f, bold = true)
+      // the short tile has no room for the role line
+      if (size.height > 46.dp.toPx()) label(m, if (carrier) "PORTADORA" else "MODULADORA", 8.dp.toPx(), 22.dp.toPx(), if (carrier && on) hue else VoltColors.dim, 7f, bold = true)
       label(m, FmFrequency.format(v.on("fm.op$n.mode"), v.int("fm.op$n.coarse"), v.int("fm.op$n.fine")), 8.dp.toPx(), size.height - 15.dp.toPx(), VoltColors.text, 9f, mono = true)
       drawRect(VoltColors.track, Offset(size.width - 6.dp.toPx(), 6.dp.toPx()), Size(3.dp.toPx(), size.height - 12.dp.toPx()))
       val lh = (size.height - 12.dp.toPx()) * v.real("fm.op$n.level") / 99f
@@ -178,9 +202,9 @@ private fun OperatorTile(n: Int, selected: Boolean, state: SynthState, onClick: 
 }
 
 @Composable
-private fun OperatorsPage(state: SynthState, op: Int, onOp: (Int) -> Unit, onStep: () -> Unit, cards: List<Card>, modifier: Modifier) {
+private fun OperatorsPage(state: SynthState, op: Int, onOp: (Int) -> Unit, onStep: () -> Unit, cards: List<Card>, modifier: Modifier, tileHeight: Dp) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().height(tileHeight), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       for (n in 1..6) OperatorTile(n, n == op, state, { onOp(n); onStep() }, Modifier.weight(1f).fillMaxHeight())
     }
     CardRow(cards, state, onStep, Modifier.weight(1f).fillMaxWidth())
@@ -218,12 +242,14 @@ fun PainelScreen(
 ) {
   val families = Panel.familiesFor(fm)
   val family = families.firstOrNull { it.id == selected } ?: families.first()
-  Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    FamilyStrip(families, family.id, flash, state, { onSelect(it); onStep() }, Modifier.padding(top = 6.dp))
-    Box(Modifier.weight(1f).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {
-      when (family.id) {
-        "ops" -> OperatorsPage(state, operator, onOperator, onStep, Panel.operatorCardsOf(operator), Modifier.fillMaxSize())
-        "fx" -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  BoxWithConstraints(modifier.fillMaxSize()) {
+  val lay = PainelLayout.of(maxHeight.value)
+  Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(lay.gapDp.dp)) {
+    FamilyStrip(families, family.id, flash, state, { onSelect(it); onStep() }, Modifier.padding(top = lay.topPadDp.dp), stripHeight = lay.familyStripDp.dp)
+    Box(Modifier.weight(1f).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = lay.bottomPadDp.dp)) {
+      when {
+        family.id == "ops" -> OperatorsPage(state, operator, onOperator, onStep, Panel.operatorCardsOf(operator), Modifier.fillMaxSize(), lay.operatorTileDp.dp)
+        family.id == "fx" && !lay.fxSingleRow -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           family.cards.chunked(3).forEach { row ->
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               row.forEach { CardView(it, state, onStep, Modifier.weight(1f).fillMaxHeight()) }
@@ -233,5 +259,6 @@ fun PainelScreen(
         else -> CardRow(family.cards, state, onStep, Modifier.fillMaxSize()) { op -> onOperator(op); onSelect("ops") }
       }
     }
+  }
   }
 }

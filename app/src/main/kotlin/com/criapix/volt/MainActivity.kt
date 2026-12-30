@@ -241,6 +241,7 @@ class MainActivity : ComponentActivity() {
       onExportSyx = ::exportSyx,
       onReconnectMidi = { midi.reconnect() },
       onImport = { importLauncher.launch(arrayOf("*/*")) },
+      deck = com.criapix.volt.ui.DeckPrefs(prefs),
     )
     setContent { VoltScreen(model, io) }
 

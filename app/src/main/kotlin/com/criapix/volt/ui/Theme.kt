@@ -19,8 +19,9 @@ object VoltColors {
 
 /** Category key in preset files -> label on screen. */
 fun categoryLabel(key: String): String = when (key) {
-  "Bass" -> "Baixo"; "Lead" -> "Lead"; "Pad" -> "Pad"; "Brass" -> "Metais"
-  "Strings" -> "Cordas"; "Keys" -> "Teclas"; "Pluck" -> "Pluck"; "FX" -> "Efeitos"
+  "Piano" -> "Piano"; "Keys" -> "Teclas"; "Organ" -> "Órgão"; "Bass" -> "Baixo"; "Lead" -> "Lead"; "Pad" -> "Pad"
+  "Strings" -> "Cordas"; "Brass" -> "Metais"; "Winds" -> "Sopros"; "Guitar" -> "Dedilhados"; "Pluck" -> "Pluck"
+  "Mallets" -> "Sinos e mallets"; "Perc" -> "Percussão"; "Voice" -> "Vozes"; "FX" -> "Efeitos"
   else -> if (key.startsWith("DX7 ")) key else "—"  // DX7 cartridges and imported banks: shown as they are
 }
 

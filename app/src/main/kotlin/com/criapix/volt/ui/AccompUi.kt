@@ -62,14 +62,20 @@ object AccompUi {
   fun chordDim(mode: Int, chord: String): Boolean = mode == AccMode.MANUAL || chord == "—"
 
   /** Font size (sp) of the chord readout: short names are big, "F#m7b5" shrinks to fit. */
-  fun chordFontSp(chord: String, compact: Boolean): Float {
-    val big = if (compact) 18f else 24f
+  fun chordFontSp(chord: String, compact: Boolean, large: Boolean = false): Float {
+    val big = if (large) 26f else if (compact) 18f else 24f
     return when {
       chord.length <= 3 -> big
       chord.length <= 5 -> big * 0.82f
       else -> big * 0.66f
     }
   }
+
+  /** Height (dp) of a layer row in the ACOMP module. */
+  fun layerRowDp(tablet: Boolean): Float = if (tablet) 38f else 34f
+
+  /** What the module's first row says in MANUAL, where only the drums play. */
+  const val MANUAL_HINT = "só a bateria toca; o teclado é todo seu"
 
   /** "TOM Sol maior (auto)" while detecting, "TOM Sol maior" when locked, "TOM —" while there is no key yet. */
   fun keyLabel(detectedKey: Int, lockedKey: Int): String {
@@ -97,13 +103,13 @@ object AccompUi {
   fun levelText(level: Float): String = "${(level.coerceIn(0f, 1f) * 100).toInt()} %"
 
   /**
-   * The preset picker's groups: by category label, the categories that suit the [layer] first (BAIXO: baixo; ACORDE: teclas,
-   * pluck; PAD: pad, cordas), then the rest in order of appearance. Presets keep their order inside a group.
+   * The preset picker's groups: by category label, the categories that suit the [layer] first (BAIXO: baixo; ACORDE: piano,
+   * teclas, órgão, dedilhados, pluck; PAD: pad, cordas), then the rest in order of appearance. Presets keep their order inside a group.
    */
   fun presetGroups(list: List<LayerPresetRef>, layer: Int): List<Pair<String, List<LayerPresetRef>>> {
     val preferred = when (layer) {
       Layers.BASS -> listOf("Baixo")
-      Layers.CHORD -> listOf("Teclas", "Pluck")
+      Layers.CHORD -> listOf("Piano", "Teclas", "Órgão", "Dedilhados", "Pluck")
       else -> listOf("Pad", "Cordas")
     }
     val groups = list.groupBy { categoryLabel(it.category) }
@@ -191,7 +197,7 @@ object HarmonyUi {
  * MEMÓRIA (SPLIT). [compact] (the PALCO strip) keeps only the mode and the chord. Every control is a MIDI Learn target.
  */
 @Composable
-fun AccompBar(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modifier, height: Dp = 34.dp, compact: Boolean = false) {
+fun AccompBar(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modifier, height: Dp = 34.dp, compact: Boolean = false, large: Boolean = false) {
   val mode by accomp.mode.collectAsStateWithLifecycle()
   val locked by accomp.lockedKey.collectAsStateWithLifecycle()
   val memory by accomp.memory.collectAsStateWithLifecycle()
@@ -201,7 +207,7 @@ fun AccompBar(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modi
   val pulse = rememberPulse()
   val shape = RoundedCornerShape(8.dp)
   Row(modifier.height(height), horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    if (!compact) Text("ACOMP", fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = AccompUi.HUE)
+    if (!compact && !large) Text("ACOMP", fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = AccompUi.HUE)
     LearnTarget(Target.Action(MidiAction.ACC_MODE), Modifier.width(if (compact) 120.dp else 190.dp).fillMaxHeight()) {
       MiniSegment(if (compact) listOf("MAN", "AUTO", "SPLIT") else AccMode.LABELS, mode, Modifier.fillMaxSize(), hue = AccompUi.HUE, fill = true, fontSize = if (compact) 9.sp else 10.sp, hPad = if (compact) 2.dp else 6.dp) {
         accomp.setMode(it); onStep()
@@ -210,11 +216,11 @@ fun AccompBar(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modi
     // The chord: big letters, dim until a chord sounds.
     val dim = AccompUi.chordDim(mode, bar.chord)
     Box(
-      Modifier.width(if (compact) 66.dp else 112.dp).fillMaxHeight().background(VoltColors.background, shape).border(1.dp, if (dim) VoltColors.raised else AccompUi.HUE.copy(alpha = 0.5f), shape),
+      Modifier.width(if (compact) 66.dp else if (large) 150.dp else 112.dp).fillMaxHeight().background(VoltColors.background, shape).border(1.dp, if (dim) VoltColors.raised else AccompUi.HUE.copy(alpha = 0.5f), shape),
       contentAlignment = Alignment.Center,
     ) {
       Text(
-        bar.chord, fontSize = AccompUi.chordFontSp(bar.chord, compact).sp, lineHeight = (AccompUi.chordFontSp(bar.chord, compact) + 3f).sp,
+        bar.chord, fontSize = AccompUi.chordFontSp(bar.chord, compact, large).sp, lineHeight = (AccompUi.chordFontSp(bar.chord, compact, large) + 3f).sp,
         fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
         color = if (dim) VoltColors.dim.copy(alpha = 0.55f) else AccompUi.HUE,
       )
@@ -244,6 +250,10 @@ fun AccompBar(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modi
             )
           }
         }
+        if (large) DragValueBox(
+          "SPLIT", noteName(split), start = { accomp.split.value.toFloat() }, min = 24f, max = 96f, dpPerUnit = 6f,
+          onValue = { accomp.setSplit(it.toInt()) }, onTap = { accomp.setSplit(com.criapix.volt.accomp.AccompView.DEFAULT_SPLIT) }, width = 62.dp,
+        )
         LearnTarget(Target.Action(MidiAction.ACC_MEMORY), Modifier.width(92.dp).fillMaxHeight()) {
           Box(
             Modifier.fillMaxSize().background(if (memory) AccompUi.HUE else VoltColors.raised, shape).clickable { accomp.toggleMemory(); onStep() },
@@ -252,7 +262,7 @@ fun AccompBar(accomp: AccompState, onStep: () -> Unit, modifier: Modifier = Modi
         }
       }
       else -> Text(
-        "sem acompanhamento: você toca tudo", fontSize = 11.sp, lineHeight = 14.sp, color = VoltColors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        if (large) AccompUi.MANUAL_HINT else "sem acompanhamento: você toca tudo", fontSize = 11.sp, lineHeight = 14.sp, color = VoltColors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f).padding(start = 4.dp),
       )
     }

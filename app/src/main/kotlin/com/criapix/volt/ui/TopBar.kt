@@ -1,6 +1,8 @@
 package com.criapix.volt.ui
 
 import androidx.compose.foundation.background
+import com.criapix.volt.drums.DrumState
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,48 +52,26 @@ private fun BarButton(text: String, modifier: Modifier = Modifier, fill: Color =
 }
 
 /**
- * The bar across the top: preset, the voice-type and screen switches ([engineSwitch], [viewSwitch]), and the small
- * controls (save, panic, MIDI, voices and level, menu). [showKeys] adds the keyboard drawer's button (PAINEL only).
- * [transport] is the drum transport, shown on every screen; [showSynthControls] false (BATERIA) hides the voice-type switch and the preset save button.
+ * The bar across the top (ui-reorg design 3.1). [left] is what the open module puts there (the preset on PALCO, the module's
+ * own controls elsewhere); the rest is global and always there: play/stop of the drums, PÂNICO, MIDI and the menu.
  */
 @Composable
 fun TopBar(
-  number: Int, name: String, category: String, dirty: Boolean,
-  midiDevices: Int, midiLit: Boolean, voices: Int, voiceLimit: Int = 16,
-  onPrev: () -> kotlin.Unit, onNext: () -> kotlin.Unit, onBrowse: () -> kotlin.Unit,
-  onSave: () -> kotlin.Unit, onPanic: () -> kotlin.Unit, onMenu: () -> kotlin.Unit,
-  learnActive: Boolean, onMidi: () -> kotlin.Unit,
-  engineSwitch: @Composable () -> kotlin.Unit, viewSwitch: @Composable () -> kotlin.Unit,
-  showKeys: Boolean = false, keyboardOpen: Boolean = false, onKeyboard: () -> kotlin.Unit = {},
-  transport: @Composable () -> kotlin.Unit = {}, showSynthControls: Boolean = true,
-  onMix: () -> kotlin.Unit = {},
+  height: Dp, drums: DrumState, onStep: () -> kotlin.Unit,
+  midiDevices: Int, midiLit: Boolean, learnActive: Boolean, onMidi: () -> kotlin.Unit,
+  onPanic: () -> kotlin.Unit, onMenu: () -> kotlin.Unit,
+  left: @Composable RowScope.() -> kotlin.Unit,
 ) {
   BoxWithConstraints(Modifier.fillMaxWidth()) {
   val compact = maxWidth < COMPACT_BAR
   CompositionLocalProvider(LocalCompactBar provides compact) {
   Row(
-    Modifier.fillMaxWidth().height(48.dp).background(VoltColors.panel).padding(horizontal = if (compact) 6.dp else 8.dp),
+    Modifier.fillMaxWidth().height(height).background(VoltColors.panel).padding(horizontal = if (compact) 6.dp else 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
   ) {
-    LearnTarget(Target.Action(MidiAction.PREV)) { BarButton("◀", onClick = onPrev, width = 34.dp) }
-    Column(
-      Modifier.weight(1f).height(38.dp).background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable(onClick = onBrowse).padding(horizontal = 9.dp),
-      verticalArrangement = Arrangement.Center,
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (number > 0) "%03d ".format(number) else "--- ", fontSize = 11.sp, lineHeight = 14.sp, color = VoltColors.dim)
-        Text(name, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (dirty) Text("  •", fontSize = 12.sp, color = VoltColors.accent)
-      }
-      Text(categoryLabel(category), fontSize = 9.sp, lineHeight = 11.sp, color = VoltColors.dim, maxLines = 1)
-    }
-    LearnTarget(Target.Action(MidiAction.NEXT)) { BarButton("▶", onClick = onNext, width = 34.dp) }
-    if (showSynthControls) engineSwitch()
-    viewSwitch()
-    transport()
-    if (showKeys) BarButton("TECLAS", fill = if (keyboardOpen) VoltColors.text else VoltColors.raised, color = if (keyboardOpen) Color.Black else VoltColors.text, onClick = onKeyboard)
-    if (showSynthControls) BarButton("SALVAR", fill = VoltColors.accent, color = Color.Black, onClick = onSave)
+    left()
+    PlayButton(drums, onStep, height = 34.dp)
     LearnTarget(Target.Action(MidiAction.PANIC)) { BarButton("PÂNICO", color = VoltColors.danger, onClick = onPanic) }
     Row(
       Modifier.height(34.dp)
@@ -106,24 +86,42 @@ fun TopBar(
         fontSize = 11.sp, lineHeight = 14.sp, color = if (learnActive) Color.Black else VoltColors.text,
       )
     }
-    val reduced = voiceLimit < 16
-    // MIX: opens the mixer. Same 54 dp the voice count used; the reduced-polyphony warning stays inside it.
-    Column(
-      Modifier.width(54.dp).height(34.dp).background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable(onClick = onMix).padding(horizontal = 3.dp),
-      horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-      Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("MIX", fontSize = if (reduced) 9.sp else 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, color = VoltColors.text, maxLines = 1, softWrap = false)
-        if (reduced) Text("$voices/$voiceLimit", fontSize = 9.sp, lineHeight = 13.sp, color = VoltColors.danger, maxLines = 1, softWrap = false)
-      }
-      Box(Modifier.height(3.dp))
-      LevelMeter(Modifier.fillMaxWidth().height(5.dp))
-    }
     BarButton("⋮", onClick = onMenu, width = 32.dp)
   }
   }
   }
 }
+
+/** The preset box of the bar: number, name, the unsaved dot and the category; a tap opens the browser. */
+@Composable
+fun RowScope.PresetBox(number: Int, name: String, category: String, dirty: Boolean, onPrev: () -> kotlin.Unit, onNext: () -> kotlin.Unit, onBrowse: () -> kotlin.Unit) {
+  LearnTarget(Target.Action(MidiAction.PREV)) { BarButton("◀", onClick = onPrev, width = 34.dp) }
+  Column(
+    Modifier.weight(1f).height(36.dp).background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable(onClick = onBrowse).padding(horizontal = 9.dp),
+    verticalArrangement = Arrangement.Center,
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(if (number > 0) "%03d ".format(number) else "--- ", fontSize = 11.sp, lineHeight = 14.sp, color = VoltColors.dim)
+      Text(name, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+      if (dirty) Text("  •", fontSize = 12.sp, color = VoltColors.accent)
+    }
+    Text(categoryLabel(category), fontSize = 9.sp, lineHeight = 11.sp, color = VoltColors.dim, maxLines = 1)
+  }
+  LearnTarget(Target.Action(MidiAction.NEXT)) { BarButton("▶", onClick = onNext, width = 34.dp) }
+}
+
+/** ✕ (back to PALCO) and the module's name in its colour: the start of the bar of every module. */
+@Composable
+fun ModuleTitle(module: Module, onClose: () -> kotlin.Unit) {
+  val hue = ModuleHues.of(module)
+  BarButton("✕", color = hue, onClick = onClose, width = 34.dp)
+  BarButton(module.label, fill = hue, color = Color.Black, onClick = onClose)
+}
+
+/** A small button of the top bar, for the modules' bar contents too. */
+@Composable
+fun BarAction(text: String, fill: Color = VoltColors.raised, color: Color = VoltColors.text, onClick: () -> kotlin.Unit) =
+  BarButton(text, fill = fill, color = color, onClick = onClick)
 
 /** A two-option switch in the top bar's style; [options] are the labels, [hues] the colour each one takes when chosen. */
 @Composable
@@ -142,7 +140,7 @@ fun SegmentSwitch(options: List<String>, selected: Int, hues: List<Color>, modif
 
 /** The output level as a bar that repaints every frame; it turns red at the top. */
 @Composable
-private fun LevelMeter(modifier: Modifier) {
+internal fun LevelMeter(modifier: Modifier) {
   val live = LocalLive.current
   val frame = LocalFrame.current
   androidx.compose.foundation.Canvas(modifier) {

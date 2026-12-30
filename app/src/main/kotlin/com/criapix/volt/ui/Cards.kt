@@ -229,7 +229,14 @@ fun CardView(card: Card, state: SynthState, onStep: () -> Unit, modifier: Modifi
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 6.dp)) {
       val w = maxWidth.value; val h = maxHeight.value
       if (isController(card)) {
-        Column(Modifier.fillMaxSize()) {
+        // three rows of knob + label (plus the drawing) need this much; a shorter card scrolls instead of clipping a knob
+        val need = 24f + 3 * (KnobGrid.COMPACT_MIN + KnobGrid.COMPACT_LABEL + 2f)
+        if (h < need) {
+          Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().height(24.dp)) { CardDrawing(card, state, onStep, onOperator, Modifier.fillMaxSize()) }
+            ControllersBody(card, state, onStep, Modifier.fillMaxWidth().height((need - 24f).dp))
+          }
+        } else Column(Modifier.fillMaxSize()) {
           Box(Modifier.fillMaxWidth().height(24.dp)) { CardDrawing(card, state, onStep, onOperator, Modifier.fillMaxSize()) }
           ControllersBody(card, state, onStep, Modifier.weight(1f).fillMaxWidth())
         }

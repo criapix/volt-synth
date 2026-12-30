@@ -1,4 +1,4 @@
-{ "format": 1, "name": "Sino Metálico", "category": "Keys", "params": {
+{ "format": 1, "name": "Sino Metálico", "category": "Mallets", "params": {
   "osc1.wave": 2, "osc1.level": 1.0,
   "osc2.wave": 3, "osc2.octave": 1, "osc2.semi": 7, "osc2.level": 0.0,
   "pmod.osc2.pitch": 0.4,

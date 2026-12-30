@@ -103,7 +103,11 @@ class PresetLibraryTest {
     assertEquals(listOf("factory:010-a", "factory:020-b", "factory:dx7-rom1a-01"), ids.take(3))
     assertEquals("factory:dx7-rom1b-32", ids[2 + 63])
     assertEquals("VOZ A 01", lib.read("factory:dx7-rom1a-01").name)
-    assertEquals("DX7 ROM1A", lib.all()[2].category)
+    // Shipped cartridges share the analog shelves (FactoryCategories): ROM1A voice 1 is BRASS 1.
+    assertEquals("Brass", lib.all()[2].category)
+    assertEquals("Brass", lib.read("factory:dx7-rom1a-01").category)
+    assertTrue(lib.all()[2].fm)
+    assertTrue(!lib.all()[0].fm)
     assertThrows(IllegalArgumentException::class.java) { lib.delete("factory:dx7-rom1a-01") }
     assertThrows(IllegalArgumentException::class.java) { lib.overwrite("factory:dx7-rom1a-01", PresetFile(name = "X")) }
   }

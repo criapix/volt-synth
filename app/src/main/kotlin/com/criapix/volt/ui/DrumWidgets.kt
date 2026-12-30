@@ -114,7 +114,8 @@ fun PlayButton(drums: DrumState, onStep: () -> Unit, modifier: Modifier = Modifi
   LearnTarget(Target.Action(if (playing) MidiAction.DRUM_STOP else MidiAction.DRUM_PLAY), modifier) {
     DrumButton(
       if (playing) "■" else "▶", fill = if (playing) VoltColors.accent else VoltColors.raised,
-      color = if (playing) Color.Black else VoltColors.text, width = 38.dp, height = height,
+      // Stopped, the ▶ wears the RITMO hue so it never reads as the preset box's "next" arrow beside it.
+      color = if (playing) Color.Black else ModuleHues.RITMO, width = 38.dp, height = height,
       onClick = { drums.setPlaying(!playing); onStep() },
     )
   }

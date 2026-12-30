@@ -208,28 +208,3 @@ fun MiniSegment(
     }
   }
 }
-
-/**
- * The one-row strip of the PALCO screen: the rhythm's name (opens the picker), the arranger buttons, the accompaniment's
- * mode and chord (when [accomp] is given) and play/stop. It must fit 832 dp: the buttons give up room first.
- */
-@Composable
-fun ArrangerStrip(
-  drums: DrumState, ritmoName: String, onPicker: () -> Unit, onStep: () -> Unit, modifier: Modifier = Modifier,
-  accomp: com.criapix.volt.accomp.AccompState? = null,
-) {
-  Row(modifier.fillMaxWidth().height(34.dp), horizontalArrangement = Arrangement.spacedBy(if (accomp != null) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(
-      Modifier.width(if (accomp != null) 96.dp else 132.dp).fillMaxHeight().background(VoltColors.raised, RoundedCornerShape(8.dp)).clickable(onClick = onPicker).padding(horizontal = 8.dp),
-      contentAlignment = Alignment.CenterStart,
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(ritmoName, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text(" ▾", fontSize = 11.sp, color = VoltColors.dim)
-      }
-    }
-    ArrangerBar(drums, onStep, Modifier.weight(1f), height = 34.dp, compact = true)
-    if (accomp != null) AccompBar(accomp, onStep, height = 34.dp, compact = true)
-    PlayButton(drums, onStep, height = 34.dp)
-  }
-}

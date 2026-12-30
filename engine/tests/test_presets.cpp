@@ -52,7 +52,8 @@ TEST(presets_every_factory_preset_renders_cleanly) {
     bool ok = unknown == 0 && finite && loud > -45.0 && squash < 0.01 && (latched || r.releaseSeconds >= 0);
     // Init is the engine's default state on purpose, so its level is not balanced.
     if (kCheckLoudness && p.file != "001-init") {
-      const bool fx = p.category == "FX";
+      // Drum hits (Perc, once shelved under FX) are short, so their phrase level sits below the window too.
+      const bool fx = p.category == "FX" || p.category == "Perc";
       ok = ok && loud <= kLoudTarget + kLoudAbove && (fx || loud >= kLoudTarget - kLoudBelow);
     }
     if (!ok) {
